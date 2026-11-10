@@ -16,6 +16,7 @@ export function TexBlock({ expression, class: className }: TexBlockProps): JSX.E
     displayMode: true,
     throwOnError: false,
     trust: false,
+    maxExpand: 3000,
   });
 
   return <div class={className} dangerouslySetInnerHTML={{ __html: html }} />;

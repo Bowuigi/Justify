@@ -187,6 +187,10 @@ function isSubstitutionInconsistent(subst: Substitution, constraints: Constraint
   for (const { a, b } of constraints.neq.values()) {
     if (equalTerms(a, b, subst)) return true;
   }
+  for (const { from, tag, term } of constraints.not_con.values()) {
+    const walked = walk(term, subst);
+    if (walked.is === 'con' && walked.from === from && walked.tag === tag) return true;
+  }
   return false;
 }
 
@@ -308,7 +312,9 @@ export function cleanConstraints(c: Constraints, subst: Substitution): Constrain
     neq: c.neq
       .map(({ a, b }) => ({ a: walkAll(a, subst), b: walkAll(b, subst) }))
       .filter(({ a, b }) => hasVariable(a) || hasVariable(b)),
-    not_con: [],
+    not_con: c.not_con
+      .map(({ from, tag, term }) => ({ from, tag, term: walkAll(term, subst) }))
+      .filter(({ term }) => hasVariable(term)),
   };
 }
 
@@ -382,6 +388,23 @@ export function neq(termA: Term, termB: Term): Goal {
     const constraints: Constraints = {
       ...st.constraints,
       neq: [...st.constraints.neq, { a: termA, b: termB }],
+    };
+
+    if (isSubstitutionInconsistent(st.subst, constraints)) return { is: 'nil' };
+
+    return {
+      is: 'cons',
+      solution: { ...st, constraints },
+      next: { is: 'nil' },
+    };
+  };
+}
+
+export function notCon(from: string, tag: string, term: Term): Goal {
+  return (st: State) => {
+    const constraints: Constraints = {
+      ...st.constraints,
+      not_con: [...st.constraints.not_con, { from, tag, term }],
     };
 
     if (isSubstitutionInconsistent(st.subst, constraints)) return { is: 'nil' };

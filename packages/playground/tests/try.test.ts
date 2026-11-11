@@ -62,7 +62,7 @@ const validQuery: Query = {
 const validQueryText = JSON.stringify(validQuery);
 
 const zeroTerm: DerivationTerm = { is: 'con', from: 'number', tag: 'zero', args: [] };
-const emptyConstraints: QueryResultSolution['constraints'] = { neq: [] };
+const emptyConstraints: QueryResultSolution['constraints'] = { neq: [], not_con: [] };
 
 function solutionWith(
   term: DerivationTerm,
@@ -153,7 +153,10 @@ describe('tryQuery constraints', () => {
     const left: DerivationTerm = { is: 'var', id: 'p', counter: 0 };
     const right: DerivationTerm = { is: 'var', id: 'q', counter: 0 };
     performed.performQuery.mockReturnValue([
-      solutionWith(zeroTerm, { neq: [{ a: left, b: right }] }),
+      solutionWith(zeroTerm, {
+        neq: [{ a: left, b: right }],
+        not_con: [],
+      }),
     ]);
 
     const outcome = tryQuery(validQueryText, system);
@@ -173,7 +176,10 @@ describe('tryQuery constraints', () => {
       args: [unbound],
     };
     performed.performQuery.mockReturnValue([
-      { variables: {}, constraints: { neq: [{ a: zeroTerm, b: nested }] } },
+      {
+        variables: {},
+        constraints: { neq: [{ a: zeroTerm, b: nested }], not_con: [] },
+      },
     ]);
 
     const outcome = tryQuery(validQueryText, system);

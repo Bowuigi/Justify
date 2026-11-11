@@ -153,9 +153,97 @@ function validateMain(data: unknown, path: Path, errors: Errors): void {
                         suggestions: [],
                       });
                     }
+                    if ('not_con' in data) {
+                      ((data: unknown): void => {
+                        path.push('not_con');
+                        if (Array.isArray(data)) {
+                          for (const [key, value] of data.entries()) {
+                            path.push(key);
+                            const data = value;
+                            if (
+                              typeof data === 'object' &&
+                              data !== null &&
+                              Object.getPrototypeOf(data) === Object.prototype
+                            ) {
+                              if ('from' in data) {
+                                ((data: unknown): void => {
+                                  path.push('from');
+                                  validate_identifier(data, path, errors);
+                                  path.pop();
+                                })(data.from);
+                              } else {
+                                errors.push({
+                                  path: [...path],
+                                  message: `missing required property "from"`,
+                                  suggestions: [],
+                                });
+                              }
+                              if ('tag' in data) {
+                                ((data: unknown): void => {
+                                  path.push('tag');
+                                  validate_identifier(data, path, errors);
+                                  path.pop();
+                                })(data.tag);
+                              } else {
+                                errors.push({
+                                  path: [...path],
+                                  message: `missing required property "tag"`,
+                                  suggestions: [],
+                                });
+                              }
+                              if ('term' in data) {
+                                ((data: unknown): void => {
+                                  path.push('term');
+                                  validate_derivation_term(data, path, errors);
+                                  path.pop();
+                                })(data.term);
+                              } else {
+                                errors.push({
+                                  path: [...path],
+                                  message: `missing required property "term"`,
+                                  suggestions: [],
+                                });
+                              }
+                              {
+                                /* properties */ const dataKeys = new Set(Object.keys(data));
+                                const allowedKeys = new Set(['from', 'tag', 'term']);
+                                const extraKeys = dataKeys.difference(allowedKeys);
+                                if (extraKeys.size > 0) {
+                                  errors.push({
+                                    path: [...path],
+                                    message: `unexpected properties: "${[...extraKeys].map(x => x.toString()).join('", "')}"`,
+                                    suggestions: [...allowedKeys],
+                                  });
+                                }
+                              }
+                            } else {
+                              errors.push({
+                                path: [...path],
+                                message: `expected JSON object, got ${data === null ? 'null' : Array.isArray(data) ? 'array' : typeof data}`,
+                                suggestions: [],
+                              });
+                            }
+                            path.pop();
+                          }
+                        } else {
+                          errors.push({
+                            path: [...path],
+                            message: `expected array, got ${data === null ? 'null' : Array.isArray(data) ? 'array' : typeof data}`,
+                            suggestions: [],
+                          });
+                        }
+                        path.pop();
+                      })(data.not_con);
+                    } else {
+                      errors.push({
+                        path: [...path],
+                        message: `missing required property "not_con"`,
+                        suggestions: [],
+                      });
+                    }
                     {
                       /* properties */ const dataKeys = new Set(Object.keys(data));
-                      const allowedKeys = new Set(['neq']);
+                      const allowedKeys = new Set(['neq', 'not_con']);
                       const extraKeys = dataKeys.difference(allowedKeys);
                       if (extraKeys.size > 0) {
                         errors.push({

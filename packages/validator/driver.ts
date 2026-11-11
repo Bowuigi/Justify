@@ -210,6 +210,14 @@ export function validateQueryResult(
         system,
       );
     }
+    for (const [constraintIx, constraint] of sol.constraints.not_con.entries()) {
+      onDerivationTerm(
+        errors,
+        ['query-result', solIx, 'constraints', 'not_con', constraintIx, 'term'],
+        constraint.term,
+        system,
+      );
+    }
     if (sol.derivation !== undefined) {
       onDerivation(errors, ['query-result', solIx, 'derivation'], sol.derivation, system);
     }

@@ -23,5 +23,6 @@ export type { SystemRelation } from './system-types.d.ts';
 export type { TermRef } from './system-types.d.ts';
 export type { DerivationTermLit } from './query-result-types.d.ts';
 export type { DerivationTermVar } from './query-result-types.d.ts';
+export type { QueryResultSolutionConstraintsNotCon } from './query-result-types.d.ts';
 export type { Argument } from './system-types.d.ts';
 export type { SystemRelationRule } from './system-types.d.ts';

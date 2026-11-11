@@ -39,6 +39,7 @@ type Substitution = AssocArray<Var, Term>;
 
 interface Constraints {
   neq: Array<{ a: Term; b: Term }>;
+  not_con: Array<{ from: string; tag: string; term: Term }>;
 }
 
 export interface RuleLog {
@@ -307,6 +308,7 @@ export function cleanConstraints(c: Constraints, subst: Substitution): Constrain
     neq: c.neq
       .map(({ a, b }) => ({ a: walkAll(a, subst), b: walkAll(b, subst) }))
       .filter(({ a, b }) => hasVariable(a) || hasVariable(b)),
+    not_con: [],
   };
 }
 
@@ -347,7 +349,14 @@ export function delay(goal: Goal): Goal {
 export function run(solutions: number, goal: Goal): Array<State> {
   return takeStream(
     solutions,
-    pullStream(goal({ subst: new AssocArray([]), constraints: { neq: [] }, log: [], counter: 0 })),
+    pullStream(
+      goal({
+        subst: new AssocArray([]),
+        constraints: { neq: [], not_con: [] },
+        log: [],
+        counter: 0,
+      }),
+    ),
   );
 }
 

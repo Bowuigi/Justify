@@ -34,7 +34,8 @@ type DTLocationPathTerms = Array<number | 'premises' | 'arguments'>;
 export type DTLocationPath =
   | ['query-result', number, 'derivation', ...DTLocationPathTerms]
   | ['query-result', number, 'variables', string, ...DTLocationPathTerms]
-  | ['query-result', number, 'constraints', 'neq', number, 'a' | 'b', ...DTLocationPathTerms];
+  | ['query-result', number, 'constraints', 'neq', number, 'a' | 'b', ...DTLocationPathTerms]
+  | ['query-result', number, 'constraints', 'not_con', number, 'term', ...DTLocationPathTerms];
 
 export interface ErrorStack<T> {
   push: (error: T) => void;

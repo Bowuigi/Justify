@@ -60,7 +60,7 @@ const zeroCon = { is: 'con', from: 'number', tag: 'zero', args: [] };
 
 const solutionWithBinding = {
   variables: { x: zeroCon },
-  constraints: { neq: [] },
+  constraints: { neq: [], not_con: [] },
   derivation: undefined,
 };
 
@@ -135,8 +135,8 @@ describe('TryTool results display', () => {
   it('shows every solution in inferencer order', () => {
     const { container } = mount();
     performed.performQuery.mockReturnValue([
-      { variables: { x: zeroCon }, constraints: { neq: [] }, derivation: undefined },
-      { variables: { x: zeroCon }, constraints: { neq: [] }, derivation: undefined },
+      { variables: { x: zeroCon }, constraints: { neq: [], not_con: [] }, derivation: undefined },
+      { variables: { x: zeroCon }, constraints: { neq: [], not_con: [] }, derivation: undefined },
     ]);
     typeQuery(container, validQueryText);
 
@@ -152,7 +152,7 @@ describe('TryTool results display', () => {
       premises: [],
     };
     performed.performQuery.mockReturnValue([
-      { variables: { x: zeroCon }, constraints: { neq: [] }, derivation },
+      { variables: { x: zeroCon }, constraints: { neq: [], not_con: [] }, derivation },
     ]);
     const { container } = mount();
     typeQuery(container, validQueryText);
@@ -165,7 +165,7 @@ describe('TryTool results display', () => {
 
   it('omits the bindings section when a solution has no variables or constraints', () => {
     performed.performQuery.mockReturnValue([
-      { variables: {}, constraints: { neq: [] }, derivation: undefined },
+      { variables: {}, constraints: { neq: [], not_con: [] }, derivation: undefined },
     ]);
     const { container } = mount();
     typeQuery(container, validQueryText);
@@ -193,6 +193,7 @@ describe('TryTool constraints', () => {
               },
             },
           ],
+          not_con: [],
         },
         derivation: undefined,
       },

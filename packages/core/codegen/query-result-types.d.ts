@@ -5,8 +5,15 @@ export interface QueryResultSolutionConstraintsNeq {
   b: DerivationTerm;
 }
 
+export interface QueryResultSolutionConstraintsNotCon {
+  from: Identifier;
+  tag: Identifier;
+  term: DerivationTerm;
+}
+
 export interface QueryResultSolutionConstraints {
   neq: QueryResultSolutionConstraintsNeq[];
+  not_con: QueryResultSolutionConstraintsNotCon[];
 }
 
 export interface QueryResultSolution {

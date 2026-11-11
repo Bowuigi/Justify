@@ -102,6 +102,7 @@ describe('conjN', () => {
         {
           "constraints": {
             "neq": [],
+            "not_con": [],
           },
           "counter": 0,
           "log": [],

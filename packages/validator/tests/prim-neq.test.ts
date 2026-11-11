@@ -91,7 +91,7 @@ function makeQuery(relation: string, args: Array<Term>): Query {
 function makeQueryResult(constraint: QueryResultSolutionConstraintsNeq): QueryResult {
   return {
     count: 1,
-    solutions: [{ variables: {}, constraints: { neq: [constraint] } }],
+    solutions: [{ variables: {}, constraints: { neq: [constraint], not_con: [] } }],
   };
 }
 

@@ -285,6 +285,7 @@ describe('surfaced pending prim_neq constraints', () => {
             },
           },
         ],
+        "not_con": [],
       }
     `);
   });
@@ -294,7 +295,7 @@ describe('surfaced absent prim_neq constraints', () => {
   it('returns no constraints for different ground constructors', () => {
     const solution = expectOneSolution(fixtureSystem, query('different', [zero, successor]));
 
-    expect(solution.constraints).toEqual({ neq: [] });
+    expect(solution.constraints).toEqual({ neq: [], not_con: [] });
   });
 
   it('returns no constraints when earlier bindings make the terms different', () => {
@@ -303,7 +304,7 @@ describe('surfaced absent prim_neq constraints', () => {
       query('differentAfterBindings', [ref('left'), ref('right')], ['left', 'right']),
     );
 
-    expect(solution.constraints).toEqual({ neq: [] });
+    expect(solution.constraints).toEqual({ neq: [], not_con: [] });
   });
 });
 
@@ -328,7 +329,7 @@ describe('surfaced resolved prim_neq constraints', () => {
       query('differentBeforeBindings', [ref('left'), ref('right')], ['left', 'right']),
     );
 
-    expect(solution.constraints).toEqual({ neq: [] });
+    expect(solution.constraints).toEqual({ neq: [], not_con: [] });
   });
 
   it('rejects a constraint when later bindings make the terms equal', () => {
@@ -353,7 +354,7 @@ describe('top-level prim_neq query', () => {
   it('returns a solution without constraints for different ground constructors', () => {
     const solution = expectOneSolution(fixtureSystem, query('prim_neq', [zero, successor]));
 
-    expect(solution.constraints).toEqual({ neq: [] });
+    expect(solution.constraints).toEqual({ neq: [], not_con: [] });
   });
 
   it('returns a solution with one constraint for two unbound variables', () => {

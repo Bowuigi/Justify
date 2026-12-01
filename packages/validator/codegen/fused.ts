@@ -153,6 +153,17 @@ export function onDerivationTermCon(
   VI.onDerivationTermCon(errors, path, con, system);
 }
 
+export function onPrimitiveTag(
+  errors: C.ErrorStack<PushedError>,
+  path: C.LocationPath,
+  term: T.Term,
+  system: T.System,
+): void {
+  ODS.onPrimitiveTag(errors, path, term, system);
+  VI.onPrimitiveTag(errors, path, term, system);
+  CAC.onPrimitiveTag(errors, path, term, system);
+}
+
 export function onIdentifierMap(
   errors: C.ErrorStack<PushedError>,
   path: C.LocationPath,

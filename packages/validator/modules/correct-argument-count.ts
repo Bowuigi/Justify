@@ -12,7 +12,14 @@ interface ExtraArguments extends C.ModuleError<typeof managedError, 'E'> {
   expectedArgumentIds: Array<string>;
 }
 
-export type PushedError = MissingArguments | ExtraArguments;
+type InvalidConstructorTag = C.ModuleError<typeof managedError, 'T'>;
+
+export type PushedError = MissingArguments | ExtraArguments | InvalidConstructorTag;
+
+const primitiveArgumentIds: Record<string, Array<string>> = {
+  prim_neq: ['a', 'b'],
+  prim_not_con: ['tag', 'term'],
+};
 
 function checkArgumentCount(
   errors: C.ErrorStack<PushedError>,
@@ -62,14 +69,31 @@ export function onTermCon(
   );
 }
 
+export function onPrimitiveTag(
+  errors: C.ErrorStack<PushedError>,
+  path: C.LocationPath,
+  term: T.Term,
+  system: T.System,
+): void {
+  if (term.is !== 'con' || term.args.length > 0) {
+    errors.push({
+      moduleId: 'CAC',
+      id: 'CAC-T',
+      location: path,
+      sourceOfTruthLocation: null,
+    });
+  }
+}
+
 export function onPremise(
   errors: C.ErrorStack<PushedError>,
   path: C.LocationPath,
   premise: T.SystemRelationRulePremise,
   system: T.System,
 ): void {
-  if (premise.relation === 'prim_neq') {
-    checkArgumentCount(errors, path, premise.args.length, ['a', 'b'], null);
+  const primitiveArgs = primitiveArgumentIds[premise.relation];
+  if (primitiveArgs !== undefined) {
+    checkArgumentCount(errors, path, premise.args.length, primitiveArgs, null);
     return;
   }
 
@@ -93,9 +117,10 @@ export function onQuery(
   query: T.Query,
   system: T.System,
 ): void {
-  if (query.relation !== 'prim_neq') return;
+  const primitiveArgs = primitiveArgumentIds[query.relation];
+  if (primitiveArgs === undefined) return;
 
-  checkArgumentCount(errors, path, query.args.length, ['a', 'b'], null);
+  checkArgumentCount(errors, path, query.args.length, primitiveArgs, null);
 }
 
 export function formatError(err: PushedError): C.ModuleErrorInfo {
@@ -117,6 +142,15 @@ export function formatError(err: PushedError): C.ModuleErrorInfo {
         hints: [
           ['Expected ', ...C.displayIterable('argument', 'arguments', err.expectedArgumentIds)],
         ],
+        location: err.location,
+        sourceOfTruthLocation: err.sourceOfTruthLocation,
+        id: err.id,
+      };
+    }
+    case 'CAC-T': {
+      return {
+        message: ['The tag argument must be a nullary constructor'],
+        hints: [],
         location: err.location,
         sourceOfTruthLocation: err.sourceOfTruthLocation,
         id: err.id,

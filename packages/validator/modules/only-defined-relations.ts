@@ -30,7 +30,7 @@ export function onRelation(
   relDef: T.SystemRelation,
   system: T.System,
 ): void {
-  if (relId === 'prim_neq') {
+  if (C.isBuiltInRelation(relId)) {
     errors.push({
       moduleId: 'ODR',
       id: 'ODR-R',
@@ -47,7 +47,7 @@ export function onQuery(
   query: T.Query,
   system: T.System,
 ): void {
-  if (query.relation !== 'prim_neq' && !(query.relation in system.relations)) {
+  if (!C.isBuiltInRelation(query.relation) && !(query.relation in system.relations)) {
     errors.push({
       moduleId: 'ODR',
       id: 'ODR-Q',
@@ -65,7 +65,7 @@ export function onPremise(
   premise: T.SystemRelationRulePremise,
   system: T.System,
 ): void {
-  if (premise.relation !== 'prim_neq' && !(premise.relation in system.relations)) {
+  if (!C.isBuiltInRelation(premise.relation) && !(premise.relation in system.relations)) {
     errors.push({
       moduleId: 'ODR',
       id: 'ODR-P',

@@ -34,6 +34,28 @@ function onTerm(
   }
 }
 
+interface TermArgumentContext {
+  relation: string;
+  index: number;
+  variables: Record<string, TexMath>;
+  literals: Record<string, TexMath>;
+}
+
+function validateTermArgument(
+  errors: ErrorStack<Fused.PushedError>,
+  path: LocationPath,
+  term: Term,
+  context: TermArgumentContext,
+  system: System,
+): void {
+  if (context.relation === 'prim_not_con' && context.index === 0) {
+    Fused.onPrimitiveTag(errors, path, term, system);
+    return;
+  }
+
+  onTerm(errors, path, context.variables, context.literals, term, system);
+}
+
 function onDerivationTerm(
   errors: ErrorStack<Fused.PushedError>,
   path: DTLocationPath,
@@ -142,22 +164,27 @@ export function validateSystem(system: System): Array<ModuleErrorInfo> {
           system,
         );
         for (const [argIx, arg] of premise.args.entries()) {
-          onTerm(
+          const argPath: LocationPath = [
+            'system',
+            'relations',
+            relId,
+            'rules',
+            rule.rule.id,
+            'premises',
+            premiseIx,
+            'arguments',
+            argIx,
+          ];
+          validateTermArgument(
             errors,
-            [
-              'system',
-              'relations',
-              relId,
-              'rules',
-              rule.rule.id,
-              'premises',
-              premiseIx,
-              'arguments',
-              argIx,
-            ],
-            rule.variables,
-            rule.literals,
+            argPath,
             arg,
+            {
+              relation: premise.relation,
+              index: argIx,
+              variables: rule.variables,
+              literals: rule.literals,
+            },
             system,
           );
         }
@@ -175,7 +202,18 @@ export function validateQuery(query: Query, system: System): Array<ModuleErrorIn
   Fused.onIdentifierMap(errors, ['query', 'variables'], query.variables);
 
   for (const [argIx, arg] of query.args.entries()) {
-    onTerm(errors, ['query', 'args', argIx], query.variables, query.literals, arg, system);
+    validateTermArgument(
+      errors,
+      ['query', 'args', argIx],
+      arg,
+      {
+        relation: query.relation,
+        index: argIx,
+        variables: query.variables,
+        literals: query.literals,
+      },
+      system,
+    );
   }
 
   return errors.map(err => Fused.formatError(err));

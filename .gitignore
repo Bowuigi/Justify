@@ -1,2 +1,4 @@
 papers/
 node_modules/
+coverage/
+repro/

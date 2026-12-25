@@ -209,6 +209,67 @@ describe('TryTool constraints', () => {
     expect(text.indexOf('Constraints')).toBeLessThan(text.indexOf('≠'));
     expect(container.querySelectorAll('.katex')).toHaveLength(3);
   });
+
+  it('hides the Constraints section when a solution has no constraints', () => {
+    performed.performQuery.mockReturnValue([
+      { variables: { x: zeroCon }, constraints: { neq: [], not_con: [] }, derivation: undefined },
+    ]);
+    const { container } = mount();
+    typeQuery(container, validQueryText);
+
+    expect(screen.queryByRole('heading', { level: 3, name: 'Constraints' })).toBeNull();
+  });
+});
+
+describe('TryTool not_con constraints', () => {
+  it('renders term is not the constructor from/tag for a pending not_con constraint', () => {
+    performed.performQuery.mockReturnValue([
+      {
+        variables: {},
+        constraints: {
+          neq: [],
+          not_con: [{ from: 'number', tag: 'zero', term: { is: 'var', id: 'x', counter: 0 } }],
+        },
+        derivation: undefined,
+      },
+    ]);
+    const { container } = mount();
+    typeQuery(container, validQueryText);
+
+    const solution = container.querySelector('[data-testid="try-solution"]')!;
+    const text = solution.textContent;
+    expect(screen.getByRole('heading', { level: 3, name: 'Constraints' })).not.toBeNull();
+    expect(text).toContain('is not the constructor');
+    expect(text).toContain('number/zero');
+    expect(text.indexOf('Constraints')).toBeLessThan(text.indexOf('is not the constructor'));
+    expect(text.indexOf('is not the constructor')).toBeLessThan(text.indexOf('number/zero'));
+    expect(text).toContain('unbound');
+    expect(container.querySelectorAll('.katex')).toHaveLength(2);
+  });
+});
+
+describe('TryTool mixed constraints', () => {
+  it('renders both neq and not_con constraints when a solution has both', () => {
+    performed.performQuery.mockReturnValue([
+      {
+        variables: {},
+        constraints: {
+          neq: [{ a: { is: 'var', id: 'x', counter: 0 }, b: { is: 'var', id: 'y', counter: 0 } }],
+          not_con: [{ from: 'number', tag: 'zero', term: { is: 'var', id: 'z', counter: 0 } }],
+        },
+        derivation: undefined,
+      },
+    ]);
+    const { container } = mount();
+    typeQuery(container, validQueryText);
+
+    const solution = container.querySelector('[data-testid="try-solution"]')!;
+    const text = solution.textContent;
+    expect(screen.getByRole('heading', { level: 3, name: 'Constraints' })).not.toBeNull();
+    expect(text).toContain('≠');
+    expect(text).toContain('is not the constructor');
+    expect(text).toContain('number/zero');
+  });
 });
 
 describe('TryTool results states', () => {

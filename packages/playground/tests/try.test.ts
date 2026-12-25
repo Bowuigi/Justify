@@ -163,8 +163,56 @@ describe('tryQuery constraints', () => {
     expect(outcome.status).toBe('success');
     if (outcome.status !== 'success') return;
     expect(outcome.solutions[0]!.constraints).toEqual([
-      { left: String.raw`p^{0}`, right: String.raw`q^{0}` },
+      { kind: 'neq', left: String.raw`p^{0}`, right: String.raw`q^{0}` },
     ]);
+  });
+
+  it('maps a pending not_con constraint to kind not_con with term TeX and from/tag constructor', () => {
+    const term: DerivationTerm = { is: 'var', id: 'p', counter: 0 };
+    performed.performQuery.mockReturnValue([
+      solutionWith(zeroTerm, {
+        neq: [],
+        not_con: [{ from: 'number', tag: 'zero', term }],
+      }),
+    ]);
+
+    const outcome = tryQuery(validQueryText, system);
+    expect(outcome.status).toBe('success');
+    if (outcome.status !== 'success') return;
+    expect(outcome.solutions[0]!.constraints).toEqual([
+      { kind: 'not_con', term: String.raw`p^{0}`, constructor: 'number/zero' },
+    ]);
+  });
+});
+
+describe('tryQuery mixed constraints', () => {
+  beforeEach(() => {
+    performed.performQuery.mockReset();
+  });
+
+  it('maps both neq and not_con constraints in a single solution', () => {
+    const left: DerivationTerm = { is: 'var', id: 'p', counter: 0 };
+    const right: DerivationTerm = { is: 'var', id: 'q', counter: 0 };
+    performed.performQuery.mockReturnValue([
+      solutionWith(zeroTerm, {
+        neq: [{ a: left, b: right }],
+        not_con: [{ from: 'number', tag: 'zero', term: left }],
+      }),
+    ]);
+
+    const outcome = tryQuery(validQueryText, system);
+    expect(outcome.status).toBe('success');
+    if (outcome.status !== 'success') return;
+    expect(outcome.solutions[0]!.constraints).toEqual([
+      { kind: 'neq', left: String.raw`p^{0}`, right: String.raw`q^{0}` },
+      { kind: 'not_con', term: String.raw`p^{0}`, constructor: 'number/zero' },
+    ] as const);
+  });
+});
+
+describe('tryQuery unbound variables in constraints', () => {
+  beforeEach(() => {
+    performed.performQuery.mockReset();
   });
 
   it('reports query variables that remain unbound in pending constraints', () => {
@@ -179,6 +227,27 @@ describe('tryQuery constraints', () => {
       {
         variables: {},
         constraints: { neq: [{ a: zeroTerm, b: nested }], not_con: [] },
+      },
+    ]);
+
+    const outcome = tryQuery(validQueryText, system);
+    expect(outcome.status).toBe('success');
+    if (outcome.status !== 'success') return;
+    expect(outcome.solutions[0]!.unboundVariables).toEqual([{ id: 'p', texId: 'p' }]);
+  });
+
+  it('reports query variables that only appear in pending not_con.term as unbound', () => {
+    const unbound: DerivationTerm = { is: 'var', id: 'p', counter: 0 };
+    const nested: DerivationTerm = {
+      is: 'con',
+      from: 'number',
+      tag: 'succ',
+      args: [unbound],
+    };
+    performed.performQuery.mockReturnValue([
+      {
+        variables: {},
+        constraints: { neq: [], not_con: [{ from: 'number', tag: 'zero', term: nested }] },
       },
     ]);
 

@@ -34,13 +34,21 @@ function BindingRows({ solution }: { solution: TrySolution }): JSX.Element {
 function ConstraintRows({ solution }: { solution: TrySolution }): JSX.Element {
   return (
     <div class="space-y-1 ml-4 flex flex-col gap-0">
-      {solution.constraints.map((constraint, ix) => (
-        <div key={`constraint-${ix}`} class="flex items-baseline gap-1">
-          <TexBlock expression={constraint.left} />
-          {' ≠ '}
-          <TexBlock expression={constraint.right} />
-        </div>
-      ))}
+      {solution.constraints.map((constraint, ix) =>
+        constraint.kind === 'neq' ? (
+          <div key={`constraint-${ix}`} class="flex items-baseline gap-1">
+            <TexBlock expression={constraint.left} />
+            {' ≠ '}
+            <TexBlock expression={constraint.right} />
+          </div>
+        ) : (
+          <div key={`constraint-${ix}`} class="flex items-baseline gap-1">
+            <TexBlock expression={constraint.term} />
+            {' is not the constructor '}
+            {constraint.constructor}
+          </div>
+        ),
+      )}
     </div>
   );
 }

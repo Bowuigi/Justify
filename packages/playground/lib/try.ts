@@ -21,10 +21,9 @@ export interface TryBinding {
   texValue: string;
 }
 
-export interface TryConstraint {
-  left: string;
-  right: string;
-}
+export type TryConstraint =
+  | { kind: 'neq'; left: string; right: string }
+  | { kind: 'not_con'; term: string; constructor: string };
 
 export interface TryUnboundVariable {
   id: string;
@@ -82,6 +81,9 @@ function findUnboundVariables(
     collectVariableIds(a, referencedIds);
     collectVariableIds(b, referencedIds);
   }
+  for (const { term } of solution.constraints.not_con) {
+    collectVariableIds(term, referencedIds);
+  }
 
   return Object.entries(scope.variables)
     .filter(([id]) => !Object.hasOwn(solution.variables, id) && referencedIds.has(id))
@@ -99,10 +101,18 @@ function toTrySolution(
     texValue: termTeX(term, scope),
   }));
 
-  const constraints: Array<TryConstraint> = solution.constraints.neq.map(({ a, b }) => ({
-    left: termTeX(a, scope),
-    right: termTeX(b, scope),
-  }));
+  const constraints: Array<TryConstraint> = [
+    ...solution.constraints.neq.map(({ a, b }): TryConstraint => ({
+      kind: 'neq',
+      left: termTeX(a, scope),
+      right: termTeX(b, scope),
+    })),
+    ...solution.constraints.not_con.map(({ term, from, tag }): TryConstraint => ({
+      kind: 'not_con',
+      term: termTeX(term, scope),
+      constructor: `${from}/${tag}`,
+    })),
+  ];
 
   const unboundVariables = findUnboundVariables(solution, scope);
 

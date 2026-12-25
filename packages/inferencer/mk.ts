@@ -293,28 +293,14 @@ export function walkLog(log: RuleLog, subst: Substitution): RuleLog {
   };
 }
 
-function hasVariable(term: Term): boolean {
-  switch (term.is) {
-    case 'var': {
-      return true;
-    }
-    case 'lit': {
-      return false;
-    }
-    case 'con': {
-      return term.args.some(a => hasVariable(a));
-    }
-  }
-}
-
 export function cleanConstraints(c: Constraints, subst: Substitution): Constraints {
   return {
     neq: c.neq
-      .map(({ a, b }) => ({ a: walkAll(a, subst), b: walkAll(b, subst) }))
-      .filter(({ a, b }) => hasVariable(a) || hasVariable(b)),
+      .filter(({ a, b }) => unify(walk(a, subst), walk(b, subst), subst) !== null)
+      .map(({ a, b }) => ({ a: walkAll(a, subst), b: walkAll(b, subst) })),
     not_con: c.not_con
       .map(({ from, tag, term }) => ({ from, tag, term: walkAll(term, subst) }))
-      .filter(({ term }) => hasVariable(term)),
+      .filter(({ term }) => term.is === 'var'),
   };
 }
 
@@ -383,12 +369,9 @@ export function eq(termA: Term, termB: Term): Goal {
   };
 }
 
-export function neq(termA: Term, termB: Term): Goal {
+function addConstraint(update: (constraints: Constraints) => Constraints): Goal {
   return (st: State) => {
-    const constraints: Constraints = {
-      ...st.constraints,
-      neq: [...st.constraints.neq, { a: termA, b: termB }],
-    };
+    const constraints = update(st.constraints);
 
     if (isSubstitutionInconsistent(st.subst, constraints)) return { is: 'nil' };
 
@@ -400,21 +383,18 @@ export function neq(termA: Term, termB: Term): Goal {
   };
 }
 
+export function neq(termA: Term, termB: Term): Goal {
+  return addConstraint(constraints => ({
+    ...constraints,
+    neq: [...constraints.neq, { a: termA, b: termB }],
+  }));
+}
+
 export function notCon(from: string, tag: string, term: Term): Goal {
-  return (st: State) => {
-    const constraints: Constraints = {
-      ...st.constraints,
-      not_con: [...st.constraints.not_con, { from, tag, term }],
-    };
-
-    if (isSubstitutionInconsistent(st.subst, constraints)) return { is: 'nil' };
-
-    return {
-      is: 'cons',
-      solution: { ...st, constraints },
-      next: { is: 'nil' },
-    };
-  };
+  return addConstraint(constraints => ({
+    ...constraints,
+    not_con: [...constraints.not_con, { from, tag, term }],
+  }));
 }
 
 /// Relations and relation combinators

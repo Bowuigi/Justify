@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { cleanConstraints, conjN, eq, notCon, run } from '../mk.ts';
-import { con, lit, var_ } from './helpers.ts';
+import { AssocArray } from '../assoc-array.ts';
+import { cleanConstraints, conjN, eq, notCon, run, type Term } from '../mk.ts';
+import { con, lit, var_, type VariableTerm } from './helpers.ts';
 
 const forbidden = con('value', 'succ', []);
 const other = con('value', 'zero', []);
@@ -84,7 +85,7 @@ describe('notCon constraint resolution', () => {
     expect(cleaned.not_con).toEqual([]);
   });
 
-  it('keeps a partially resolved constraint with a resolved term', () => {
+  it('prunes a partially resolved constraint when the outer constructor already differs', () => {
     const x = var_('x', 0);
     const y = var_('y', 1);
     const term = con('value', 'pair', [x, y]);
@@ -93,12 +94,46 @@ describe('notCon constraint resolution', () => {
 
     expect(solutions).toHaveLength(1);
     const cleaned = cleanConstraints(solutions[0]!.constraints, solutions[0]!.subst);
-    expect(cleaned.not_con).toEqual([
-      {
-        from: 'value',
-        tag: 'succ',
-        term: con('value', 'pair', [lit('a'), y]),
-      },
-    ]);
+    expect(cleaned.not_con).toEqual([]);
+  });
+});
+
+describe('cleanConstraints for not_con', () => {
+  const emptySubst = new AssocArray<VariableTerm, Term>([]);
+
+  it('prunes not_con with a ground constructor of a different tag', () => {
+    const constraint = { from: 'bool', tag: 'true', term: con('bool', 'false', []) };
+
+    const cleaned = cleanConstraints({ neq: [], not_con: [constraint] }, emptySubst);
+
+    expect(cleaned.not_con).toEqual([]);
+  });
+
+  it('prunes not_con with a constructor from a different syntax category', () => {
+    const constraint = { from: 'bool', tag: 'true', term: con('nat', 'zero', []) };
+
+    const cleaned = cleanConstraints({ neq: [], not_con: [constraint] }, emptySubst);
+
+    expect(cleaned.not_con).toEqual([]);
+  });
+
+  it('prunes not_con with a different constructor even when its arguments contain variables', () => {
+    const constraint = {
+      from: 'bool',
+      tag: 'true',
+      term: con('value', 'pair', [var_('x', 0), var_('y', 1)]),
+    };
+
+    const cleaned = cleanConstraints({ neq: [], not_con: [constraint] }, emptySubst);
+
+    expect(cleaned.not_con).toEqual([]);
+  });
+
+  it('keeps not_con when the term is still an unbound variable', () => {
+    const constraint = { from: 'bool', tag: 'true', term: var_('x', 0) };
+
+    const cleaned = cleanConstraints({ neq: [], not_con: [constraint] }, emptySubst);
+
+    expect(cleaned.not_con).toEqual([constraint]);
   });
 });

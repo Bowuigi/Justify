@@ -1,78 +1,35 @@
-// oxlint-disable max-lines
-import type { Derivation, Query, QueryResultSolution, System, Term, TermCon } from '@justify/core';
+import type { System } from '@justify/core';
 import { describe, expect, it } from 'vitest';
 
 import { performQuery } from '../lib.ts';
+import {
+  coreCon,
+  derivationOf,
+  expectOneSolution,
+  expectSolutions,
+  makeRelation,
+  pair,
+  type Premise,
+  query,
+  ref,
+  rule,
+  type Rule,
+} from './helpers.ts';
 
-function ref(to: string): Term {
-  return { is: 'ref', to };
-}
-
-function con(from: string, tag: string, args: Array<Term>): TermCon {
-  return { is: 'con', from, tag, args };
-}
-
-function query(relation: string, args: Array<Term>, variables: Array<string> = []): Query {
-  return {
-    relation,
-    max_results: 1,
-    variables: Object.fromEntries(variables.map(variable => [variable, variable])),
-    literals: {},
-    args,
-  };
-}
-
-const zero = con('value', 'zero', []);
-const successor = con('value', 'succ', [zero]);
-
-function pair(left: Term, right: Term): TermCon {
-  return con('value', 'pair', [left, right]);
-}
-
-type Relation = System['relations'][string];
-type Rule = Relation['rules'][number];
-type Premise = Rule['premises'][number];
-
-function makeRelation(
-  description: string,
-  argumentIds: Array<string>,
-  rules: Array<Rule>,
-): Relation {
-  return {
-    description,
-    tex_parts: [],
-    fixity: 'none',
-    arguments: argumentIds.map(id => ({ from: 'value', id, tex: id })),
-    rules,
-  };
-}
-
-function rule(
-  id: string,
-  variables: Record<string, string>,
-  patterns: Record<string, Term>,
-  premises: Array<Premise>,
-): Rule {
-  return {
-    rule: { id, tex: id },
-    variables,
-    literals: {},
-    patterns,
-    premises,
-  };
-}
+const zero = coreCon('value', 'zero', []);
+const successor = coreCon('value', 'succ', [zero]);
 
 const notSuccPremise: Premise = {
   relation: 'prim_not_con',
-  args: [con('value', 'succ', []), ref('item')],
+  args: [coreCon('value', 'succ', []), ref('item')],
 };
 const pairNotSuccPremise: Premise = {
   relation: 'prim_not_con',
-  args: [con('value', 'succ', []), ref('left')],
+  args: [coreCon('value', 'succ', []), ref('left')],
 };
 const pairTermPremise: Premise = {
   relation: 'prim_not_con',
-  args: [con('value', 'succ', []), con('value', 'pair', [ref('left'), ref('right')])],
+  args: [coreCon('value', 'succ', []), coreCon('value', 'pair', [ref('left'), ref('right')])],
 };
 const isZeroPremise: Premise = { relation: 'isZero', args: [ref('item')] };
 const isSuccessorPremise: Premise = { relation: 'isSuccessor', args: [ref('item')] };
@@ -86,7 +43,7 @@ function pairRule(id: string, premises: Array<Premise>): Rule {
   return rule(
     id,
     { left: 'l', right: 'r' },
-    { item: con('value', 'pair', [ref('left'), ref('right')]) },
+    { item: coreCon('value', 'pair', [ref('left'), ref('right')]) },
     premises,
   );
 }
@@ -175,27 +132,6 @@ const fixtureSystem = {
   },
 } satisfies System;
 
-function expectSolutions(result: Array<QueryResultSolution> | string): Array<QueryResultSolution> {
-  expect(typeof result).not.toBe('string');
-  if (typeof result === 'string') {
-    throw new TypeError(`Expected query solutions, but execution failed: ${result}`);
-  }
-  return result;
-}
-
-function expectOneSolution(system: System, querySpec: Query): QueryResultSolution {
-  const solutions = expectSolutions(performQuery(system, querySpec));
-  expect(solutions).toHaveLength(1);
-  return solutions[0]!;
-}
-
-function derivationOf(solution: QueryResultSolution): Derivation {
-  if (solution.derivation === undefined) {
-    throw new Error('Expected a derivation.');
-  }
-  return solution.derivation;
-}
-
 describe('prim_not_con ground results', () => {
   it('returns a solution for a different ground constructor', () => {
     const solution = expectOneSolution(fixtureSystem, query('isNotSucc', [zero]));
@@ -265,24 +201,13 @@ describe('prim_not_con pending results', () => {
     ]);
   });
 
-  it('keeps a nested constraint with a partially resolved term', () => {
+  it('prunes a nested constraint when the outer constructor already differs', () => {
     const solution = expectOneSolution(
       fixtureSystem,
       query('pairNotSuccResolved', [pair(ref('left'), ref('right'))], ['left', 'right']),
     );
 
-    expect(solution.constraints.not_con).toEqual([
-      {
-        from: 'value',
-        tag: 'succ',
-        term: {
-          is: 'con',
-          from: 'value',
-          tag: 'pair',
-          args: [zero, { is: 'var', id: 'right', counter: 3 }],
-        },
-      },
-    ]);
+    expect(solution.constraints.not_con).toEqual([]);
   });
 });
 
@@ -295,7 +220,7 @@ describe('prim_not_con derivation', () => {
     expect(premise?.relation).toBe('prim_not_con');
     expect(premise?.rule).toBe('prim');
     expect(premise?.premises).toEqual([]);
-    expect(premise?.args).toEqual([con('value', 'succ', []), zero]);
+    expect(premise?.args).toEqual([coreCon('value', 'succ', []), zero]);
   });
 });
 
@@ -336,7 +261,7 @@ describe('nested prim_not_con', () => {
 describe('top-level prim_not_con query', () => {
   it('returns no solutions for the forbidden constructor', () => {
     const solutions = expectSolutions(
-      performQuery(fixtureSystem, query('prim_not_con', [con('value', 'succ', []), successor])),
+      performQuery(fixtureSystem, query('prim_not_con', [coreCon('value', 'succ', []), successor])),
     );
 
     expect(solutions).toEqual([]);
@@ -345,7 +270,7 @@ describe('top-level prim_not_con query', () => {
   it('returns a solution without constraints for different ground constructors', () => {
     const solution = expectOneSolution(
       fixtureSystem,
-      query('prim_not_con', [con('value', 'succ', []), zero]),
+      query('prim_not_con', [coreCon('value', 'succ', []), zero]),
     );
 
     expect(solution.constraints).toEqual({ neq: [], not_con: [] });
@@ -354,7 +279,7 @@ describe('top-level prim_not_con query', () => {
   it('returns a solution with one constraint for an unbound variable', () => {
     const solution = expectOneSolution(
       fixtureSystem,
-      query('prim_not_con', [con('value', 'succ', []), ref('item')], ['item']),
+      query('prim_not_con', [coreCon('value', 'succ', []), ref('item')], ['item']),
     );
 
     expect(solution.constraints.not_con).toHaveLength(1);
@@ -365,13 +290,13 @@ describe('top-level prim_not_con query', () => {
   it('records a prim_not_con derivation leaf', () => {
     const solution = expectOneSolution(
       fixtureSystem,
-      query('prim_not_con', [con('value', 'succ', []), zero]),
+      query('prim_not_con', [coreCon('value', 'succ', []), zero]),
     );
     const derivation = derivationOf(solution);
 
     expect(derivation.relation).toBe('prim_not_con');
     expect(derivation.rule).toBe('prim');
     expect(derivation.premises).toEqual([]);
-    expect(derivation.args).toEqual([con('value', 'succ', []), zero]);
+    expect(derivation.args).toEqual([coreCon('value', 'succ', []), zero]);
   });
 });

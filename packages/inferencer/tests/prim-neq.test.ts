@@ -1,66 +1,23 @@
-// oxlint-disable max-lines
-import type { Derivation, Query, QueryResultSolution, System, Term, TermCon } from '@justify/core';
+import type { System } from '@justify/core';
 import { describe, expect, it } from 'vitest';
 
 import { performQuery } from '../lib.ts';
+import {
+  coreCon,
+  derivationOf,
+  expectOneSolution,
+  expectSolutions,
+  makeRelation,
+  pair,
+  type Premise,
+  query,
+  ref,
+  rule,
+  type Rule,
+} from './helpers.ts';
 
-function ref(to: string): Term {
-  return { is: 'ref', to };
-}
-
-function con(from: string, tag: string, args: Array<Term>): TermCon {
-  return { is: 'con', from, tag, args };
-}
-
-function query(relation: string, args: Array<Term>, variables: Array<string> = []): Query {
-  return {
-    relation,
-    max_results: 1,
-    variables: Object.fromEntries(variables.map(variable => [variable, variable])),
-    literals: {},
-    args,
-  };
-}
-
-const zero = con('value', 'zero', []);
-const successor = con('value', 'succ', [zero]);
-
-function pair(left: Term, right: Term): TermCon {
-  return con('value', 'pair', [left, right]);
-}
-
-type Relation = System['relations'][string];
-type Rule = Relation['rules'][number];
-type Premise = Rule['premises'][number];
-
-function makeRelation(
-  description: string,
-  argumentIds: Array<string>,
-  rules: Array<Rule>,
-): Relation {
-  return {
-    description,
-    tex_parts: [],
-    fixity: 'none',
-    arguments: argumentIds.map(id => ({ from: 'value', id, tex: id })),
-    rules,
-  };
-}
-
-function rule(
-  id: string,
-  variables: Record<string, string>,
-  patterns: Record<string, Term>,
-  premises: Array<Premise>,
-): Rule {
-  return {
-    rule: { id, tex: id },
-    variables,
-    literals: {},
-    patterns,
-    premises,
-  };
-}
+const zero = coreCon('value', 'zero', []);
+const successor = coreCon('value', 'succ', [zero]);
 
 const primNeq: Premise = { relation: 'prim_neq', args: [ref('left'), ref('right')] };
 
@@ -163,27 +120,6 @@ const fixtureSystem = {
     ),
   },
 } satisfies System;
-
-function expectSolutions(result: Array<QueryResultSolution> | string): Array<QueryResultSolution> {
-  expect(typeof result).not.toBe('string');
-  if (typeof result === 'string') {
-    throw new TypeError(`Expected query solutions, but execution failed: ${result}`);
-  }
-  return result;
-}
-
-function expectOneSolution(system: System, querySpec: Query): QueryResultSolution {
-  const solutions = expectSolutions(performQuery(system, querySpec));
-  expect(solutions).toHaveLength(1);
-  return solutions[0]!;
-}
-
-function derivationOf(solution: QueryResultSolution): Derivation {
-  if (solution.derivation === undefined) {
-    throw new Error('Expected a derivation.');
-  }
-  return solution.derivation;
-}
 
 describe('prim_neq query results', () => {
   it('returns a solution for different ground constructors', () => {

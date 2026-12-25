@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { conjN, eq, neq, run } from '../mk.ts';
-import { con, lit, var_ } from './helpers.ts';
+import { AssocArray } from '../assoc-array.ts';
+import { cleanConstraints, conjN, eq, neq, run, type Term } from '../mk.ts';
+import { con, lit, var_, type VariableTerm } from './helpers.ts';
 
 type Solution = ReturnType<typeof run>[number];
 
@@ -306,5 +307,33 @@ describe('neq with different nested constraint resolution', () => {
     ]);
     expect(solutions[0]?.log).toEqual([]);
     expect(solutions[0]?.counter).toBe(0);
+  });
+});
+
+describe('cleanConstraints for neq with unbound variables', () => {
+  const emptySubst = new AssocArray<VariableTerm, Term>([]);
+  const zero = con('value', 'zero', []);
+  const one = con('value', 'succ', [zero]);
+  const x = var_('x', 0);
+  const y = var_('y', 1);
+
+  it('prunes neq(pair(x, zero), pair(x, succ(zero))) because it cannot unify', () => {
+    const neqPair = { a: con('value', 'pair', [x, zero]), b: con('value', 'pair', [x, one]) };
+    expect(cleanConstraints({ neq: [neqPair], not_con: [] }, emptySubst).neq).toEqual([]);
+  });
+
+  it('prunes neq(pair(x, zero), pair(y, succ(zero))) because it cannot unify', () => {
+    const neqPair = { a: con('value', 'pair', [x, zero]), b: con('value', 'pair', [y, one]) };
+    expect(cleanConstraints({ neq: [neqPair], not_con: [] }, emptySubst).neq).toEqual([]);
+  });
+
+  it('prunes neq(x, pair(x)) because the occurs check prevents unification', () => {
+    const neqOccurs = { a: x, b: con('value', 'pair', [x]) };
+    expect(cleanConstraints({ neq: [neqOccurs], not_con: [] }, emptySubst).neq).toEqual([]);
+  });
+
+  it('keeps neq(pair(x, zero), pair(y, zero)) because x = y still unifies', () => {
+    const neqPair = { a: con('value', 'pair', [x, zero]), b: con('value', 'pair', [y, zero]) };
+    expect(cleanConstraints({ neq: [neqPair], not_con: [] }, emptySubst).neq).toEqual([neqPair]);
   });
 });

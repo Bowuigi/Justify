@@ -1,11 +1,15 @@
-import type {
-  Derivation,
-  DerivationTerm,
-  Fixity,
-  System,
-  Term,
-  TexMath,
-  TexMathParts,
+import {
+  builtInRelations,
+  getPrimitiveRelation,
+  isPrimitiveTagArgument,
+  primitiveRelations,
+  type Derivation,
+  type DerivationTerm,
+  type Fixity,
+  type System,
+  type Term,
+  type TexMath,
+  type TexMathParts,
 } from '@justify/core';
 
 import { commandOf, type TeXNamespace } from './commands.ts';
@@ -69,9 +73,7 @@ function renderTerm(
   }
 }
 function ruleLabel(relation: string, ruleTex: string | undefined, fallback: string): string {
-  if (relation === 'prim_neq') return String.raw`$\!\neq\!$`;
-  if (relation === 'prim_not_con') return String.raw`$\!\not\equiv\!$`;
-  return ruleTex ?? fallback;
+  return getPrimitiveRelation(relation)?.ruleLabel ?? ruleTex ?? fallback;
 }
 
 export function extractDerivationTermTeX(term: DerivationTerm, scope: TeXScope): string {
@@ -105,7 +107,7 @@ export function extractDerivationTeX(
     'relation',
     derivation.relation,
     derivation.args.map((term, index) =>
-      derivation.relation === 'prim_not_con' && index === 0
+      isPrimitiveTagArgument(derivation.relation, index)
         ? renderPrimitiveTag(system, term, extractDerivationTermTeX(term, rootScope))
         : extractDerivationTermTeX(term, rootScope),
     ),
@@ -176,20 +178,16 @@ export function extractTeX(system: System): string {
     ),
     // \jr<relation>{...}{...}... macros
     relation: [
-      [
-        'prim_neq',
-        {
-          arguments: 2,
-          definition: String.raw`#1 \neq #2`,
-        },
-      ],
-      [
-        'prim_not_con',
-        {
-          arguments: 2,
-          definition: String.raw`#2 \not\equiv #1`,
-        },
-      ],
+      ...builtInRelations.map(relation => {
+        const info = primitiveRelations[relation];
+        return [
+          relation,
+          {
+            arguments: info.arguments.length,
+            definition: info.texDefinition,
+          },
+        ] as const;
+      }),
       ...mapEntries(
         system.relations,
         ([relation, definition]) =>
@@ -238,7 +236,7 @@ export function extractTeX(system: System): string {
                   'relation',
                   p.relation,
                   p.args.map((a, index) =>
-                    p.relation === 'prim_not_con' && index === 0
+                    isPrimitiveTagArgument(p.relation, index)
                       ? renderPrimitiveTag(system, a, renderTerm(a, rule.variables, rule.literals))
                       : renderTerm(a, rule.variables, rule.literals),
                   ),

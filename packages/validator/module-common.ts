@@ -9,11 +9,7 @@ export type SourceOfTruthPath =
 
 import type { RichText } from '../core/diagnostics.ts';
 
-export const builtInRelations = ['prim_neq', 'prim_not_con'] as const;
-
-export function isBuiltInRelation(id: string): boolean {
-  return (builtInRelations as ReadonlyArray<string>).includes(id);
-}
+export { builtInRelations, isBuiltInRelation } from '../core/primitive-relations.ts';
 
 export type LocationPath =
   | ['system', 'relations', string]

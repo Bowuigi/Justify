@@ -1,11 +1,12 @@
-import type {
-  Derivation,
-  DerivationTerm,
-  Query,
-  QueryResult,
-  System,
-  Term,
-  TexMath,
+import {
+  isPrimitiveTagArgument,
+  type Derivation,
+  type DerivationTerm,
+  type Query,
+  type QueryResult,
+  type System,
+  type Term,
+  type TexMath,
 } from '@justify/core';
 
 import * as Fused from './codegen/fused.ts';
@@ -48,7 +49,7 @@ function validateTermArgument(
   context: TermArgumentContext,
   system: System,
 ): void {
-  if (context.relation === 'prim_not_con' && context.index === 0) {
+  if (isPrimitiveTagArgument(context.relation, context.index)) {
     Fused.onPrimitiveTag(errors, path, term, system);
     return;
   }

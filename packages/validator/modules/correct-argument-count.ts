@@ -1,3 +1,4 @@
+import { getPrimitiveRelation } from '@justify/core';
 import type * as T from '@justify/core';
 
 import * as C from '../module-common.ts';
@@ -5,27 +6,22 @@ import * as C from '../module-common.ts';
 export const managedError = 'CAC' as const;
 
 interface MissingArguments extends C.ModuleError<typeof managedError, 'M'> {
-  expectedArgumentIds: Array<string>;
+  expectedArgumentIds: ReadonlyArray<string>;
 }
 
 interface ExtraArguments extends C.ModuleError<typeof managedError, 'E'> {
-  expectedArgumentIds: Array<string>;
+  expectedArgumentIds: ReadonlyArray<string>;
 }
 
 type InvalidConstructorTag = C.ModuleError<typeof managedError, 'T'>;
 
 export type PushedError = MissingArguments | ExtraArguments | InvalidConstructorTag;
 
-const primitiveArgumentIds: Record<string, Array<string>> = {
-  prim_neq: ['a', 'b'],
-  prim_not_con: ['tag', 'term'],
-};
-
 function checkArgumentCount(
   errors: C.ErrorStack<PushedError>,
   path: C.LocationPath,
   actualCount: number,
-  expectedArgumentIds: Array<string>,
+  expectedArgumentIds: ReadonlyArray<string>,
   sourceOfTruthLocation: C.SourceOfTruthPath | null,
 ): void {
   if (actualCount < expectedArgumentIds.length) {
@@ -91,7 +87,7 @@ export function onPremise(
   premise: T.SystemRelationRulePremise,
   system: T.System,
 ): void {
-  const primitiveArgs = primitiveArgumentIds[premise.relation];
+  const primitiveArgs = getPrimitiveRelation(premise.relation)?.arguments;
   if (primitiveArgs !== undefined) {
     checkArgumentCount(errors, path, premise.args.length, primitiveArgs, null);
     return;
@@ -117,7 +113,7 @@ export function onQuery(
   query: T.Query,
   system: T.System,
 ): void {
-  const primitiveArgs = primitiveArgumentIds[query.relation];
+  const primitiveArgs = getPrimitiveRelation(query.relation)?.arguments;
   if (primitiveArgs === undefined) return;
 
   checkArgumentCount(errors, path, query.args.length, primitiveArgs, null);

@@ -96,11 +96,14 @@ export function prettySolution(solution: QueryResultSolution): string {
     output += `  ${meta} = ${prettyTerm(binding)}\n`;
   }
 
-  if (solution.constraints.neq.length > 0) {
+  if (solution.constraints.neq.length > 0 || solution.constraints.not_con.length > 0) {
     output += `Constraints\n`;
   }
   for (const { a, b } of solution.constraints.neq) {
     output += `  ${prettyTerm(a)} =/= ${prettyTerm(b)}\n`;
+  }
+  for (const { from, tag, term } of solution.constraints.not_con) {
+    output += `  ${prettyTerm(term)} is not the constructor ${from}/${tag}\n`;
   }
 
   if (solution.derivation !== undefined) {

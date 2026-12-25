@@ -75,6 +75,7 @@ const jyTree = (rule: string, premises: string, conclusion: string): string =>
 
 const zeroCon: DerivationTerm = { is: 'con', from: 'number', tag: 'zero', args: [] };
 const zeroTerm: Term = { is: 'con', from: 'number', tag: 'zero', args: [] };
+const succTerm: Term = { is: 'con', from: 'number', tag: 'succ', args: [zeroTerm] };
 
 const systemWithPrimNeqPremise: System = {
   description: 'Test System',
@@ -92,6 +93,28 @@ const systemWithPrimNeqPremise: System = {
           literals: {},
           patterns: { x: zeroTerm },
           premises: [{ relation: 'prim_neq', args: [zeroTerm, zeroTerm] }],
+        },
+      ],
+    },
+  },
+};
+
+const systemWithPrimNotConPremise: System = {
+  description: 'Test System',
+  syntax: system.syntax,
+  relations: {
+    notZero: {
+      description: 'Not zero',
+      tex_parts: ['N'],
+      fixity: 'none',
+      arguments: [{ from: 'number', id: 'x', tex: 'x' }],
+      rules: [
+        {
+          rule: { id: 'not-con', tex: 'NotCon' },
+          variables: {},
+          literals: {},
+          patterns: { x: zeroTerm },
+          premises: [{ relation: 'prim_not_con', args: [zeroTerm, succTerm] }],
         },
       ],
     },
@@ -121,6 +144,18 @@ describe('extractTeX', () => {
   it('renders a prim_neq premise with the built-in relation command', () => {
     const output = extractTeX(systemWithPrimNeqPremise);
     expect(output).toContain(String.raw`\jrPrimNeq{\jgNumberZero{}}{\jgNumberZero{}}`);
+  });
+
+  it(String.raw`defines the built-in \jrPrimNotCon relation macro`, () => {
+    const output = extractTeX(system);
+    expect(output).toContain(String.raw`\newcommand{\jrPrimNotCon}[2]{#2 \not\equiv #1}`);
+  });
+
+  it('renders a prim_not_con premise with the built-in relation command and a constructor shape', () => {
+    const output = extractTeX(systemWithPrimNotConPremise);
+    expect(output).toContain(
+      String.raw`\jrPrimNotCon{\jgNumberZero{}}{\jgNumberSucc{\jgNumberZero{}}}`,
+    );
   });
 });
 
@@ -222,6 +257,24 @@ describe('extractDerivationTeX for prim_neq', () => {
       jyTree(String.raw`$\!\neq\!$`, '', conclusion),
     );
   });
+});
+
+describe('extractDerivationTeX for prim_not_con', () => {
+  it(
+    String.raw`renders a prim_not_con leaf with the \not\equiv rule label and a constructor shape`,
+    () => {
+      const derivation: Derivation = {
+        relation: 'prim_not_con',
+        rule: 'prim',
+        args: [zeroCon, succCon(zeroCon)],
+        premises: [],
+      };
+      const conclusion = commandOf('relation', 'prim_not_con', [gZero, gSucc(gZero)]);
+      expect(extractDerivationTeX(system, derivation, queryScope)).toBe(
+        jyTree(String.raw`$\!\not\equiv\!$`, '', conclusion),
+      );
+    },
+  );
 });
 
 describe('extractDerivationTeX scopes', () => {

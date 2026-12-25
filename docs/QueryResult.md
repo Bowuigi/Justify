@@ -18,7 +18,7 @@ A QueryResult document is a JSON object with the following top-level keys:
 Each element of `solutions` has:
 
 - `variables`: a map from query metavariable to a resolved term giving that metavariable's final binding in this solution. Only the query's own variables appear here. Other metavariables introduced during solving are internal and MUST NOT surface as keys in this map, even though they may appear inside the derivation.
-- `constraints`: a map from constraint names to arrays of argument objects (each member of the array is a separate constraint), with each element representing one restriction on the solution shape. An array of constraints that the variables must follow on instantiation for the solution to be valid. If it is empty, no extra constraints are to be assumed.
+- `constraints`: a map from constraint names to arrays of argument objects (each member of the array is a separate constraint), with each element representing one restriction on the solution shape.
 - `derivation`: optional. When present, it is a derivation tree proving the solution.
 
 ## Derivation trees

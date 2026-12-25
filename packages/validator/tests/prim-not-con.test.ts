@@ -10,10 +10,6 @@ import type {
 } from '@justify/core';
 import { describe, expect, it } from 'vitest';
 
-import { validateQuery, validateQueryResult, validateSystem } from '../lib.ts';
-
-const FILENAME = '<test>';
-
 function ref(to: string): Term {
   return { is: 'ref', to };
 }
@@ -90,25 +86,21 @@ function makeQueryResult(constraint: QueryResultSolutionConstraintsNotCon): Quer
   };
 }
 
-function diagnosticCodes(diagnostics: Array<{ code?: string }>): Array<string | undefined> {
-  return diagnostics.map(diagnostic => diagnostic.code);
-}
-
 describe('prim_not_con premise arguments', () => {
   it('validates a valid System with a prim_not_con premise', () => {
-    expect(validateSystem(makeSystem([tagPremise(zero)]), FILENAME)).toEqual([]);
+    expect(makeSystem([tagPremise(zero)])).toBeAValidSystem();
   });
 
   it('rejects a premise with one argument', () => {
     const invalid = makeSystem([notConPremise([zero])]);
 
-    expect(diagnosticCodes(validateSystem(invalid, FILENAME))).toContain('CAC-M');
+    expect(invalid).toBeASystemReturningValidationErrors({ code: 'CAC-M' });
   });
 
   it('rejects a premise with three arguments', () => {
     const invalid = makeSystem([notConPremise([zero, ref('item'), zero])]);
 
-    expect(diagnosticCodes(validateSystem(invalid, FILENAME))).toContain('CAC-E');
+    expect(invalid).toBeASystemReturningValidationErrors({ code: 'CAC-E' });
   });
 });
 
@@ -116,33 +108,32 @@ describe('prim_not_con premise tags', () => {
   it('rejects a tag that is a ref', () => {
     const invalid = makeSystem([tagPremise(ref('item'))]);
 
-    expect(diagnosticCodes(validateSystem(invalid, FILENAME))).toContain('CAC-T');
+    expect(invalid).toBeASystemReturningValidationErrors({ code: 'CAC-T' });
   });
 
   it('rejects a non-nullary constructor tag with arguments', () => {
     const invalid = makeSystem([tagPremise(con('value', 'succ', [zero]))]);
-    const codes = diagnosticCodes(validateSystem(invalid, FILENAME));
 
-    expect(codes).toContain('CAC-T');
-    expect(codes).not.toContain('CAC-M');
+    expect(invalid).toBeASystemReturningValidationErrors({ code: 'CAC-T' });
+    expect(invalid).not.toBeASystemReturningValidationErrors({ code: 'CAC-M' });
   });
 
   it('rejects a tag with an undefined syntax category', () => {
     const invalid = makeSystem([tagPremise(con('missing', 'zero', []))]);
 
-    expect(diagnosticCodes(validateSystem(invalid, FILENAME))).toContain('ODS-S');
+    expect(invalid).toBeASystemReturningValidationErrors({ code: 'ODS-S' });
   });
 
   it('rejects a tag with an undefined constructor', () => {
     const invalid = makeSystem([tagPremise(con('value', 'missing', []))]);
 
-    expect(diagnosticCodes(validateSystem(invalid, FILENAME))).toContain('ODS-C');
+    expect(invalid).toBeASystemReturningValidationErrors({ code: 'ODS-C' });
   });
 
   it('rejects a tag with an invalid identifier', () => {
     const invalid = makeSystem([tagPremise(con('value', 'Bad Tag', []))]);
 
-    expect(diagnosticCodes(validateSystem(invalid, FILENAME))).toContain('VI-I');
+    expect(invalid).toBeASystemReturningValidationErrors({ code: 'VI-I' });
   });
 });
 
@@ -150,31 +141,31 @@ describe('prim_not_con queries', () => {
   it('accepts a top-level prim_not_con query without an undefined-relation error', () => {
     const query = makeQuery('prim_not_con', [zero, ref('item')]);
 
-    expect(validateQuery(query, makeSystem([tagPremise(zero)]), FILENAME)).toEqual([]);
+    expect(makeSystem([tagPremise(zero)])).toHaveAValidQuery(query);
   });
 
   it('rejects a query with one argument', () => {
     const query = makeQuery('prim_not_con', [zero]);
 
-    expect(
-      diagnosticCodes(validateQuery(query, makeSystem([tagPremise(zero)]), FILENAME)),
-    ).toContain('CAC-M');
+    expect(makeSystem([tagPremise(zero)])).toBeAQueryReturningValidationErrors(query, {
+      code: 'CAC-M',
+    });
   });
 
   it('rejects a query with three arguments', () => {
     const query = makeQuery('prim_not_con', [zero, ref('item'), zero]);
 
-    expect(
-      diagnosticCodes(validateQuery(query, makeSystem([tagPremise(zero)]), FILENAME)),
-    ).toContain('CAC-E');
+    expect(makeSystem([tagPremise(zero)])).toBeAQueryReturningValidationErrors(query, {
+      code: 'CAC-E',
+    });
   });
 
   it('rejects a ref tag in a query', () => {
     const query = makeQuery('prim_not_con', [ref('item'), ref('item')]);
 
-    expect(
-      diagnosticCodes(validateQuery(query, makeSystem([tagPremise(zero)]), FILENAME)),
-    ).toContain('CAC-T');
+    expect(makeSystem([tagPremise(zero)])).toBeAQueryReturningValidationErrors(query, {
+      code: 'CAC-T',
+    });
   });
 });
 
@@ -183,7 +174,7 @@ describe('reserved prim_not_con relation name', () => {
     const reserved = makeSystem([]);
     reserved.relations.prim_not_con = notZeroRelation([]);
 
-    expect(diagnosticCodes(validateSystem(reserved, FILENAME))).toContain('ODR-R');
+    expect(reserved).toBeASystemReturningValidationErrors({ code: 'ODR-R' });
   });
 });
 
@@ -195,7 +186,7 @@ describe('prim_not_con constraints in QueryResults', () => {
       term: { is: 'con', from: 'value', tag: 'succ', args: [] },
     });
 
-    expect(validateQueryResult(queryResult, makeSystem([]), FILENAME)).toEqual([]);
+    expect(makeSystem([])).toHaveAValidQueryResult(queryResult);
   });
 
   it('reports an invalid constraint term at the term location', () => {
@@ -205,13 +196,17 @@ describe('prim_not_con constraints in QueryResults', () => {
       term: { is: 'lit', id: 'Bad Id' },
     });
 
-    const diagnostic = validateQueryResult(queryResult, makeSystem([]), FILENAME).find(
-      candidate => candidate.code === 'VI-I',
-    );
-
-    expect(diagnostic?.relatedLocations.find(related => related.label === 'In')?.location).toEqual({
-      is: 'path',
-      path: ['query-result', 0, 'constraints', 'not_con', 0, 'term'],
+    expect(makeSystem([])).toBeAQueryResultReturningValidationErrors(queryResult, {
+      code: 'VI-I',
+      relatedLocations: expect.arrayContaining([
+        expect.objectContaining({
+          label: 'In',
+          location: {
+            is: 'path',
+            path: ['query-result', 0, 'constraints', 'not_con', 0, 'term'],
+          },
+        }),
+      ]),
     });
   });
 });

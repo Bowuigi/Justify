@@ -11,10 +11,6 @@ import type {
 } from '@justify/core';
 import { describe, expect, it } from 'vitest';
 
-import { validateQuery, validateQueryResult, validateSystem } from '../lib.ts';
-
-const FILENAME = '<test>';
-
 function ref(to: string): Term {
   return { is: 'ref', to };
 }
@@ -95,57 +91,51 @@ function makeQueryResult(constraint: QueryResultSolutionConstraintsNeq): QueryRe
   };
 }
 
-function diagnosticCodes(diagnostics: Array<{ code?: string }>): Array<string | undefined> {
-  return diagnostics.map(diagnostic => diagnostic.code);
-}
-
 describe('prim_neq premises', () => {
   it('validates a valid System', () => {
-    expect(validateSystem(system, FILENAME)).toEqual([]);
+    expect(system).toBeAValidSystem();
   });
 
   it('rejects a premise with too few arguments', () => {
     const invalid = makeSystem([neqPremise([ref('left')])]);
 
-    expect(diagnosticCodes(validateSystem(invalid, FILENAME))).toContain('CAC-M');
+    expect(invalid).toBeASystemReturningValidationErrors({ code: 'CAC-M' });
   });
 
   it('rejects a premise with too many arguments', () => {
     const invalid = makeSystem([neqPremise([ref('left'), ref('right'), zero])]);
 
-    expect(diagnosticCodes(validateSystem(invalid, FILENAME))).toContain('CAC-E');
+    expect(invalid).toBeASystemReturningValidationErrors({ code: 'CAC-E' });
   });
 
   it('still rejects an undefined relation in a premise', () => {
     const invalid = makeSystem([{ relation: 'missing', args: [ref('left'), ref('right')] }]);
 
-    expect(diagnosticCodes(validateSystem(invalid, FILENAME))).toContain('ODR-P');
+    expect(invalid).toBeASystemReturningValidationErrors({ code: 'ODR-P' });
   });
 });
 
 describe('prim_neq queries', () => {
   it('accepts a query with two terms', () => {
-    expect(
-      validateQuery(makeQuery('prim_neq', [ref('left'), ref('right')]), system, FILENAME),
-    ).toEqual([]);
+    expect(system).toHaveAValidQuery(makeQuery('prim_neq', [ref('left'), ref('right')]));
   });
 
   it('rejects a query with too few arguments', () => {
     const query = makeQuery('prim_neq', [ref('left')]);
 
-    expect(diagnosticCodes(validateQuery(query, system, FILENAME))).toContain('CAC-M');
+    expect(system).toBeAQueryReturningValidationErrors(query, { code: 'CAC-M' });
   });
 
   it('rejects a query with too many arguments', () => {
     const query = makeQuery('prim_neq', [ref('left'), ref('right'), zero]);
 
-    expect(diagnosticCodes(validateQuery(query, system, FILENAME))).toContain('CAC-E');
+    expect(system).toBeAQueryReturningValidationErrors(query, { code: 'CAC-E' });
   });
 
   it('still rejects an undefined relation in a query', () => {
     const query = makeQuery('missing', [ref('left'), ref('right')]);
 
-    expect(diagnosticCodes(validateQuery(query, system, FILENAME))).toContain('ODR-Q');
+    expect(system).toBeAQueryReturningValidationErrors(query, { code: 'ODR-Q' });
   });
 });
 
@@ -154,7 +144,7 @@ describe('reserved prim_neq relation name', () => {
     const reserved = makeSystem([]);
     reserved.relations.prim_neq = differentRelation([]);
 
-    expect(diagnosticCodes(validateSystem(reserved, FILENAME))).toContain('ODR-R');
+    expect(reserved).toBeASystemReturningValidationErrors({ code: 'ODR-R' });
   });
 });
 
@@ -165,7 +155,7 @@ describe('prim_neq constraints in QueryResults', () => {
       b: { is: 'var', id: 'right', counter: 0 },
     });
 
-    expect(validateQueryResult(queryResult, system, FILENAME)).toEqual([]);
+    expect(system).toHaveAValidQueryResult(queryResult);
   });
 
   it('rejects an invalid constraint identifier', () => {
@@ -174,6 +164,6 @@ describe('prim_neq constraints in QueryResults', () => {
       b: derivationZero,
     });
 
-    expect(diagnosticCodes(validateQueryResult(queryResult, system, FILENAME))).toContain('VI-I');
+    expect(system).toBeAQueryResultReturningValidationErrors(queryResult, { code: 'VI-I' });
   });
 });

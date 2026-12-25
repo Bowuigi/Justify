@@ -40,3 +40,11 @@ Asserts that two terms must never be equal for the solution to hold. It has the 
 
 - `a`: a resolved term, part of the comparison.
 - `b`: a resolved term, part of the comparison.
+
+### `not_con` constraint
+
+Asserts that a term must not use one specific constructor for the solution to hold. A literal, a different constructor, or a constructor from a different syntax category satisfies this constraint. It has the following arguments:
+
+- `from`: the syntax category identifier for the forbidden constructor.
+- `tag`: the tag of the forbidden constructor. This tag MUST exist on the given syntax category.
+- `term`: a resolved term, part of the comparison.

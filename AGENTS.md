@@ -16,12 +16,13 @@ Node runs the `.ts` files directly with type stripping. All imports use explicit
 
 ## Codegen
 
-`formats/*.jtd.json` and `packages/validator/modules/*.ts` are hand-written sources. `npm run codegen` (scripts/codegen.sh) generates these files:
+`formats/*.jtd.json`, `packages/markdown-dsl/formats/*.jtd.json`, `packages/markdown-dsl/formats/rule.peggyjs`, and `packages/validator/modules/*.ts` are hand-written sources. `npm run codegen` (scripts/codegen.sh) generates these files:
 
 - `packages/core/codegen/*-types.d.ts`, `*-validator.ts`, and the barrel `types.d.ts`.
+- `packages/markdown-dsl/codegen/*-types.d.ts`, `*-validator.ts`, `types.d.ts`, and `rule-parser.{js,d.ts}`.
 - `packages/validator/codegen/fused.ts`. It fuses the validator `modules/*` passes with awk.
 
-The generated output is committed. Do not edit it by hand. The next codegen run discards the changes. After you edit a JTD schema or a validator module, run `npm run codegen`.
+The generated output is committed. Do not edit it by hand, and skip `*/codegen/*` during code review (review the hand-written sources instead). After you edit a JTD schema, Peggy grammar, or validator module, run `npm run codegen`.
 
 Prerequisites on PATH: `jtd-codegen` (from the jtd-codegen npm package), `deno`, and `awk`.
 
@@ -34,6 +35,7 @@ Prerequisites on PATH: `jtd-codegen` (from the jtd-codegen npm package), `deno`,
 - `packages/inferencer`: the microKanren query engine (`mk.ts`) and the rule codegen (`mk-codegen.ts`).
 - `packages/tex-extractor`: TeX and KaTeX extraction for System files.
 - `packages/markdown-dsl`: the Markdown DSL parsing pipeline, with extension support.
+- `packages/playground`: the web playground (React/Vite) with jsdom component tests.
 - `attic/`: deprecated and likely outdated. Do not touch it unless explicitly requested.
 - `examples/*`: the canonical samples. Use them as integration oracles after semantic changes.
 - `docs/*.md`: the human-readable and agent-readable format specifications. Read them before you write examples or tests.
@@ -58,7 +60,7 @@ Stdout carries data only. Every diagnostic, read error, and usage error goes to 
 
 ## Conventions
 
-- File names use `kebab-case`.
-- Lint is strict. It enforces `func-style: declaration`, explicit return types, `max-lines: 350`, `max-params: 6`, `noUnusedLocals`, and `consistent-return`.
-- Use `import type` for type-only imports. `verbatimModuleSyntax` is on.
+- Lint rules live in `.oxlintrc.json` (run `npm run lint`). Do not duplicate them here.
+- Use `import type` for type-only imports (`verbatimModuleSyntax` is on).
 - Library code prefers errors as values, preferably using the `Diagnostic` API.
+- Write commit messages as plain imperative sentences without conventional-commit prefixes (e.g., `Document the not_con constraint`).

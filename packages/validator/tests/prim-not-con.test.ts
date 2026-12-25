@@ -121,8 +121,10 @@ describe('prim_not_con premise tags', () => {
 
   it('rejects a non-nullary constructor tag with arguments', () => {
     const invalid = makeSystem([tagPremise(con('value', 'succ', [zero]))]);
+    const codes = diagnosticCodes(validateSystem(invalid, FILENAME));
 
-    expect(diagnosticCodes(validateSystem(invalid, FILENAME))).toContain('CAC-T');
+    expect(codes).toContain('CAC-T');
+    expect(codes).not.toContain('CAC-M');
   });
 
   it('rejects a tag with an undefined syntax category', () => {

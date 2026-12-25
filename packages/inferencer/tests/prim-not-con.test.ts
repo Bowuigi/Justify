@@ -221,7 +221,17 @@ describe('prim_not_con binding results', () => {
     expect(solution.variables).toEqual({ item: zero });
   });
 
-  it('returns no solutions when the constraint precedes the forbidden binding', () => {
+  it('returns a solution when the constraint follows a different binding', () => {
+    const solution = expectOneSolution(
+      fixtureSystem,
+      query('notSuccAfterBinding', [ref('item')], ['item']),
+    );
+
+    expect(solution.constraints.not_con).toEqual([]);
+    expect(solution.variables).toEqual({ item: zero });
+  });
+
+  it('returns no solutions when the forbidden binding precedes the constraint', () => {
     const solutions = expectSolutions(
       performQuery(fixtureSystem, query('notSuccConflict', [ref('item')], ['item'])),
     );

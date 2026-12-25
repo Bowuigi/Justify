@@ -79,7 +79,7 @@ export function toRelationStore(
   relStore.prim_not_con = (relArgs: Array<MK.Term>): MK.Goal => {
     const con = relArgs[0]!;
     const term = relArgs[1]!;
-    if (con.is !== 'con') throw new Error('Should have been catched by the validator');
+    if (con.is !== 'con') throw new Error('Should have been caught by the validator');
     return MK.wrapLogs('prim', 'prim_not_con', relArgs, MK.notCon(con.from, con.tag, term));
   };
 

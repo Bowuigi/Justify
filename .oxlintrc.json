@@ -62,7 +62,7 @@
     "unicorn/no-immediate-mutation": "warn",
     "unicorn/no-process-exit": "warn",
 
-    "no-underscore-dangle": ["error", { "allow": ["var_"] }],
+    "no-underscore-dangle": "error",
     "new-cap": ["error", { "capIsNewExceptions": ["CodeJar"] }],
     "typescript/explicit-function-return-type": ["error", { "allowExpressions": true }],
     "typescript/array-type": ["error", { "default": "generic" }],
@@ -114,6 +114,12 @@
       "files": ["packages/playground/**/*"],
       "env": {
         "browser": true
+      }
+    },
+    {
+      "files": ["packages/inferencer/tests/**"],
+      "rules": {
+        "no-underscore-dangle": ["error", { "allow": ["var_"] }]
       }
     }
   ]

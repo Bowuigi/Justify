@@ -14,8 +14,6 @@ import {
   validIdArb,
 } from './fixtures.ts';
 
-fc.configureGlobal({ seed: 2026 });
-
 // Exclude 'constructor' because only-defined-syntax.ts uses `in` instead of `Object.hasOwn`.
 const missingCatArb = validIdArb.filter(
   id => id !== 'value' && id !== 'flag' && id !== 'literal' && id !== 'constructor',

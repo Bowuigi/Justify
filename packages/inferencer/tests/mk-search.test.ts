@@ -4,8 +4,6 @@ import { describe, expect } from 'vitest';
 import { conjN, delay, disjN, eq, run, type Goal } from '../mk.ts';
 import { lit, var_ } from './helpers.ts';
 
-fc.configureGlobal({ seed: 2026 });
-
 type Solution = ReturnType<typeof run>[number];
 
 function boundGoal(variableId: string, label: string): Goal {

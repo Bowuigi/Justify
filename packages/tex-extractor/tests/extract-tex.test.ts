@@ -10,8 +10,6 @@ import {
   loadSystem,
 } from './helpers.ts';
 
-fc.configureGlobal({ seed: 2026 });
-
 const identifierArbitrary = fc.stringMatching(/^[a-z]{1,6}$/);
 const fixityArbitrary: fc.Arbitrary<Fixity> = fc.constantFrom('none', 'prefix', 'infix', 'postfix');
 

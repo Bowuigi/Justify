@@ -15,8 +15,6 @@ import {
   type VariableTerm,
 } from './helpers.ts';
 
-fc.configureGlobal({ seed: 2026 });
-
 const forbidden = con('value', 'succ', []);
 const other = con('value', 'zero', []);
 

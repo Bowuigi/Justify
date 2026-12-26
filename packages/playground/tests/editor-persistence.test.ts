@@ -13,8 +13,6 @@ import {
 } from '../hooks/use-editor-persistence.ts';
 import { type LiveSystemModel, LiveSystemModelClass } from '../models/live-system.ts';
 
-fc.configureGlobal({ seed: 2026 });
-
 function changeDescription(source: string, description: string): string {
   return source.replace(/^description: .*$/m, `description: ${description}`);
 }

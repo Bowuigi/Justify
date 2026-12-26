@@ -10,8 +10,6 @@ import {
 } from '../lib.ts';
 import { gSucc, jyTree, leafDerivation, rJudge, succCon } from './helpers.ts';
 
-fc.configureGlobal({ seed: 2026 });
-
 const system: System = {
   description: 'Test System',
   syntax: {

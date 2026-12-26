@@ -7,8 +7,6 @@ import {
 } from '@justify/core';
 import { describe, expect } from 'vitest';
 
-fc.configureGlobal({ seed: 2026 });
-
 const builtInSet = new Set<string>(builtInRelations);
 
 describe('isBuiltInRelation', () => {

@@ -4,8 +4,6 @@ import { describe, expect } from 'vitest';
 import { conjN, eq, run, toIdempotent, walkLog, wrapLogs, type RuleLog, type Term } from '../mk.ts';
 import { con, lit, litArb, substitution, var_, type VariableTerm } from './helpers.ts';
 
-fc.configureGlobal({ seed: 2026 });
-
 type Solution = ReturnType<typeof run>[number];
 
 function onlySolution(solutions: Array<Solution>): Solution {

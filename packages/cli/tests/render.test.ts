@@ -13,8 +13,6 @@ import {
 } from '../render.ts';
 import { captureStream, restoreStream, setColorSupport } from './helpers.ts';
 
-fc.configureGlobal({ seed: 2026 });
-
 const originalStderr = captureStream(process.stderr);
 
 function makeDiagnostic(overrides: Partial<Diagnostic>): Diagnostic {

@@ -3,8 +3,6 @@ import { describe, expect } from 'vitest';
 
 import { commandOf, type TeXNamespace } from '../lib.ts';
 
-fc.configureGlobal({ seed: 2026 });
-
 const namespaces: ReadonlyArray<readonly [TeXNamespace, string, string]> = [
   ['system', 'y', String.raw`\jyFooBar`],
   ['grammar', 'g', String.raw`\jgFooBar`],

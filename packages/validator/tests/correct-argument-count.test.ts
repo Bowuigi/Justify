@@ -15,8 +15,6 @@ import {
   zeroTerm,
 } from './fixtures.ts';
 
-fc.configureGlobal({ seed: 2026 });
-
 function makeAritySystem(expectedCount: number, actualCount: number): System {
   const expectedArgs = Array.from({ length: expectedCount }, (_, idx) => ({
     from: 'value',

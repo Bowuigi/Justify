@@ -2,8 +2,6 @@ import { fc, it } from '@fast-check/vitest';
 import { displayIterable, highlightCorrect, highlightError } from '@justify/core';
 import { describe, expect } from 'vitest';
 
-fc.configureGlobal({ seed: 2026 });
-
 describe('highlightCorrect', () => {
   it.prop([fc.string()])('should preserve any text with correct style', text => {
     expect(highlightCorrect(text)).toEqual({ style: 'correct', text });

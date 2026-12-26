@@ -1,4 +1,4 @@
-import { fc, it } from '@fast-check/vitest';
+import { it } from '@fast-check/vitest';
 import type { Query, System, SystemRelationRulePremise, Term } from '@justify/core';
 import { describe, expect } from 'vitest';
 
@@ -16,8 +16,6 @@ import {
   ref,
   repeatZero,
 } from './fixtures.ts';
-
-fc.configureGlobal({ seed: 2026 });
 
 function makeNeqSystem(premises: Array<SystemRelationRulePremise>): System {
   return makeValueSystem({

@@ -3,8 +3,6 @@ import { describe, expect } from 'vitest';
 
 import { AssocArray } from '../assoc-array.ts';
 
-fc.configureGlobal({ seed: 2026 });
-
 describe('AssocArray lastKey', () => {
   it('should return null when looking up an empty array', () => {
     const assoc = new AssocArray<string, number>([]);

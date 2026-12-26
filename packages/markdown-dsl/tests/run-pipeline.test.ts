@@ -7,8 +7,6 @@ import { metadataExtension } from '../extensions.ts';
 import { runPipeline, type Extension } from '../mod.ts';
 import { extract } from './helpers.ts';
 
-fc.configureGlobal({ seed: 2026 });
-
 const NATURAL_NUMBERS = String.raw`---
 description: Starter System, natural numbers
 ---

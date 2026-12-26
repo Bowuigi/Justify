@@ -8,8 +8,6 @@ import baseSystem from '../base-system.jtf.md?raw';
 import { processSystemSource } from '../models/live-system.ts';
 import { createLiveSystem } from './helpers.ts';
 
-fc.configureGlobal({ seed: 2026 });
-
 const boundaries = vi.hoisted(() => ({ throwPipeline: false, throwValidator: false }));
 
 vi.mock('@justify/markdown-dsl', async importOriginal => {

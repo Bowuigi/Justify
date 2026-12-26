@@ -3,8 +3,6 @@ import { describe, expect } from 'vitest';
 
 import { extract } from './helpers.ts';
 
-fc.configureGlobal({ seed: 2026 });
-
 function argNames(count: number): Array<string> {
   return Array.from({ length: count }, (_, index) => `a${index}`);
 }
@@ -40,6 +38,10 @@ function ruleSystem(syntaxSection: string, heading: string, relBody: string, rul
 
 const opArb = fc.constantFrom('+', '-', '*', '!', '(', ')');
 const opsArb = fc.array(opArb, { minLength: 1, size: '-1' });
+const globalNumRuns = fc.readConfigureGlobal().numRuns;
+const grammarPropParams = {
+  numRuns: globalNumRuns === undefined ? 15 : Math.round((15 * globalNumRuns) / 100),
+};
 
 const NESTED_INFERENCE_SYSTEM = String.raw`---
 description: Nested inference
@@ -125,7 +127,7 @@ const SHORT_CONCLUSION_SYSTEM = ruleSystem(
 );
 
 describe('runPipeline none and infix fixity inference', () => {
-  it.prop([opsArb], { numRuns: 15 })(
+  it.prop([opsArb], grammarPropParams)(
     'should infer none fixity when there are no arguments',
     ops => {
       const entry = extractGrammarEntry(ops.join(' '));
@@ -149,7 +151,7 @@ describe('runPipeline none and infix fixity inference', () => {
     },
   );
 
-  it.prop([opsArb], { numRuns: 15 })(
+  it.prop([opsArb], grammarPropParams)(
     'should infer infix fixity when arguments exceed tex parts by one',
     ops => {
       const ids = argNames(ops.length + 1);
@@ -169,7 +171,7 @@ describe('runPipeline none and infix fixity inference', () => {
 });
 
 describe('runPipeline prefix, postfix, and unbalanced fixity inference', () => {
-  it.prop([opsArb], { numRuns: 15 })(
+  it.prop([opsArb], grammarPropParams)(
     'should infer prefix fixity when tex parts precede equal arguments',
     ops => {
       const ids = argNames(ops.length);
@@ -184,7 +186,7 @@ describe('runPipeline prefix, postfix, and unbalanced fixity inference', () => {
     },
   );
 
-  it.prop([opsArb], { numRuns: 15 })(
+  it.prop([opsArb], grammarPropParams)(
     'should infer postfix fixity when arguments precede equal tex parts',
     ops => {
       const ids = argNames(ops.length);
@@ -199,7 +201,7 @@ describe('runPipeline prefix, postfix, and unbalanced fixity inference', () => {
     },
   );
 
-  it.prop([opsArb], { numRuns: 15 })(
+  it.prop([opsArb], grammarPropParams)(
     'should infer none fixity when tex parts exceed arguments',
     ops => {
       const ids = argNames(ops.length);

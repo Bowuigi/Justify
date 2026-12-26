@@ -16,8 +16,6 @@ import {
   systemWithInvalidFixity,
 } from './helpers.ts';
 
-fc.configureGlobal({ seed: 2026 });
-
 const loaders = [
   {
     name: 'systemFromJSONString',

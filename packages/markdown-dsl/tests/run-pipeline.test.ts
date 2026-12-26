@@ -139,6 +139,27 @@ describe('runPipeline heading scope', () => {
     expect(diagnostics).toEqual([]);
     expect(capturedScope).toEqual(['only']);
   });
+
+  it('should trim leading and trailing whitespace decoded from heading entities', () => {
+    const markdown =
+      '---\ndescription: Test\n---\n\n# &#32;Relations&#32;\n\n## &#32;MyRel&#32;\n\n~~~jtf-spy\nx\n~~~\n';
+    let capturedScope: Array<string> = [];
+    const spyExtension: Extension = {
+      handledLanguages: ['spy'],
+      call(input) {
+        capturedScope = input.scope;
+        return [];
+      },
+    };
+
+    const { diagnostics } = runPipeline(markdown, 'heading.jtf.md', [
+      metadataExtension,
+      spyExtension,
+    ]);
+
+    expect(diagnostics).toEqual([]);
+    expect(capturedScope).toEqual(['relations', 'myrel']);
+  });
 });
 
 describe('runPipeline diagnostics', () => {

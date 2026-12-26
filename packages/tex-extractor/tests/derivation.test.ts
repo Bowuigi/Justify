@@ -1,5 +1,6 @@
+import { fc, it } from '@fast-check/vitest';
 import type { Derivation, DerivationTerm, System } from '@justify/core';
-import { describe, expect, it } from 'vitest';
+import { describe, expect } from 'vitest';
 
 import {
   commandOf,
@@ -199,64 +200,32 @@ describe('extractDerivationTeX built-in relations', () => {
   );
 });
 
-describe('extractDerivationTeX scopes', () => {
-  it('should render a root variable using the query mapping and its counter superscript', () => {
-    const derivation = leafDerivation({ is: 'var', id: 'p', counter: 7 });
+describe('extractDerivationTeX scopes and literals', () => {
+  it.prop([
+    fc.constantFrom(['n', String.raw`\nu`], ['q', String.raw`\theta`], ['p', String.raw`\rho`]),
+    fc.nat(),
+    fc.nat(),
+  ])(
+    'should resolve premise variables from rule overrides over root scope',
+    ([id, expectedPremise], rootCounter, premiseCounter) => {
+      const derivation: Derivation = {
+        relation: 'judge',
+        rule: 'step',
+        args: [{ is: 'var', id: 'p', counter: rootCounter }],
+        premises: [leafDerivation({ is: 'var', id, counter: premiseCounter })],
+      };
 
-    const output = extractDerivationTeX(system, derivation, queryScope);
+      const output = extractDerivationTeX(system, derivation, queryScope);
 
-    expect(output).toBe(jyTree('Base', '', rJudge(String.raw`\pi^{7}`)));
-  });
-
-  it('should apply the selected rule variable mapping in nested premise nodes', () => {
-    const premise = leafDerivation({ is: 'var', id: 'n', counter: 1 });
-    const derivation: Derivation = {
-      relation: 'judge',
-      rule: 'step',
-      args: [zeroCon],
-      premises: [premise],
-    };
-
-    const output = extractDerivationTeX(system, derivation, queryScope);
-
-    expect(output).toBe(
-      jyTree('Step', jyTree('Base', '', rJudge(String.raw`\nu^{1}`)), rJudge(gZero)),
-    );
-  });
-
-  it('should preserve unshadowed root variable mappings in nested premise nodes', () => {
-    const premise = leafDerivation({ is: 'var', id: 'q', counter: 4 });
-    const derivation: Derivation = {
-      relation: 'judge',
-      rule: 'step',
-      args: [zeroCon],
-      premises: [premise],
-    };
-
-    const output = extractDerivationTeX(system, derivation, queryScope);
-
-    expect(output).toBe(
-      jyTree('Step', jyTree('Base', '', rJudge(String.raw`\theta^{4}`)), rJudge(gZero)),
-    );
-  });
-});
-
-describe('extractDerivationTeX scope precedence and literals', () => {
-  it('should let rule variable mappings override root variable mappings in nested premises', () => {
-    const premise = leafDerivation({ is: 'var', id: 'p', counter: 2 });
-    const derivation: Derivation = {
-      relation: 'judge',
-      rule: 'step',
-      args: [{ is: 'var', id: 'p', counter: 1 }],
-      premises: [premise],
-    };
-
-    const output = extractDerivationTeX(system, derivation, queryScope);
-
-    expect(output).toBe(
-      jyTree('Step', jyTree('Base', '', rJudge(String.raw`\rho^{2}`)), rJudge(String.raw`\pi^{1}`)),
-    );
-  });
+      expect(output).toBe(
+        jyTree(
+          'Step',
+          jyTree('Base', '', rJudge(`${expectedPremise}^{${premiseCounter}}`)),
+          rJudge(String.raw`\pi^{${rootCounter}}`),
+        ),
+      );
+    },
+  );
 
   it('should keep the query literal mapping in nested premise derivations', () => {
     const premise = leafDerivation({ is: 'lit', id: 'zero' });

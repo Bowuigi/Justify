@@ -3,43 +3,22 @@ import { describe, expect } from 'vitest';
 
 import { commandOf, type TeXNamespace } from '../lib.ts';
 
-const allNamespaces: ReadonlyArray<TeXNamespace> = [
-  'system',
-  'grammar',
-  'relation',
-  'relationDescription',
-  'relationRule',
-  'relationRuleset',
-];
-
-const namespacePrefixes: Readonly<Record<TeXNamespace, string>> = {
-  system: 'y',
-  grammar: 'g',
-  relation: 'r',
-  relationDescription: 'rd',
-  relationRule: 'rr',
-  relationRuleset: 'rrs',
-};
-
-const namespaceExamples: ReadonlyArray<readonly [TeXNamespace, string, string]> = [
-  ['system', 'grammar', String.raw`\jyGrammar`],
-  ['system', 'description', String.raw`\jyDescription`],
-  ['grammar', 'number_succ', String.raw`\jgNumberSucc`],
-  ['relation', 'add', String.raw`\jrAdd`],
-  ['relationDescription', 'judge_member', String.raw`\jrdJudgeMember`],
-  ['relationRule', 'judge_base', String.raw`\jrrJudgeBase`],
-  ['relationRuleset', 'add', String.raw`\jrrsAdd`],
+const namespaces: ReadonlyArray<readonly [TeXNamespace, string, string]> = [
+  ['system', 'y', String.raw`\jyFooBar`],
+  ['grammar', 'g', String.raw`\jgFooBar`],
+  ['relation', 'r', String.raw`\jrFooBar`],
+  ['relationDescription', 'rd', String.raw`\jrdFooBar`],
+  ['relationRule', 'rr', String.raw`\jrrFooBar`],
+  ['relationRuleset', 'rrs', String.raw`\jrrsFooBar`],
 ];
 
 const snakeWordArbitrary = fc.stringMatching(/^[a-z]+$/);
-const snakeIdentifierArbitrary = fc
-  .array(snakeWordArbitrary, { minLength: 1, maxLength: 4 })
-  .map(parts => parts.join('_'));
+const snakeWordsArbitrary = fc.array(snakeWordArbitrary, { minLength: 1, maxLength: 4 });
 const braceFreeArgArbitrary = fc.stringMatching(/^[a-zA-Z0-9 +\-=]*$/);
 
 describe('commandOf', () => {
-  it.each(namespaceExamples)('should return %s %s as %s', (namespace, invocation, expected) => {
-    expect(commandOf(namespace, invocation)).toBe(expected);
+  it.each(namespaces)('should map %s namespace foo_bar to %s', (namespace, _prefix, expected) => {
+    expect(commandOf(namespace, 'foo_bar')).toBe(expected);
   });
 
   it('should render arguments as consecutive brace groups', () => {
@@ -55,36 +34,32 @@ describe('commandOf', () => {
   it('should omit braces when arguments are undefined', () => {
     expect(commandOf('grammar', 'number_zero')).toBe(String.raw`\jgNumberZero`);
   });
-});
 
-describe('commandOf properties', () => {
-  it.prop([fc.constantFrom(...allNamespaces), snakeIdentifierArbitrary])(
-    'should emit a backslash control sequence without underscores for snake_case identifiers',
-    (ns, identifier) => {
-      const command = commandOf(ns, identifier);
-
-      expect(command.startsWith(`\\j${namespacePrefixes[ns]}`)).toBe(true);
-      expect(command.slice(1)).toMatch(/^[a-zA-Z]+$/);
-    },
-  );
-
-  it.prop([snakeIdentifierArbitrary])(
+  it.prop([snakeWordsArbitrary])(
     'should produce distinct commands for distinct namespaces given the same identifier',
-    identifier => {
-      const commands = allNamespaces.map(ns => commandOf(ns, identifier));
+    words => {
+      const commands = namespaces.map(([ns]) => commandOf(ns, words.join('_')));
 
-      expect(new Set(commands).size).toBe(allNamespaces.length);
+      expect(new Set(commands).size).toBe(namespaces.length);
     },
   );
 
   it.prop([
-    fc.constantFrom(...allNamespaces),
-    snakeIdentifierArbitrary,
-    fc.array(braceFreeArgArbitrary),
-  ])('should emit one brace group per argument when args are provided', (ns, identifier, args) => {
-    const command = commandOf(ns, identifier, args);
-    const expectedSuffix = args.length === 0 ? '{}' : args.map(arg => `{${arg}}`).join('');
+    fc.constantFrom(...namespaces),
+    snakeWordsArbitrary,
+    fc.option(fc.array(braceFreeArgArbitrary), { nil: undefined }),
+  ])(
+    'should emit a valid camelCase control sequence and matching brace group count',
+    ([ns, prefix], words, args) => {
+      const command = commandOf(ns, words.join('_'), args);
+      const braceGroups = command.match(/\{[^}]*\}/g) ?? [];
 
-    expect(command).toBe(`${commandOf(ns, identifier)}${expectedSuffix}`);
-  });
+      expect(command.startsWith(`\\j${prefix}`)).toBe(true);
+      expect(command).toMatch(/^\\j[a-z]+(?:[A-Z][a-z0-9]*)*(?:\{[^}]*\})*$/);
+      expect(braceGroups).toHaveLength(args === undefined ? 0 : Math.max(1, args.length));
+      if (args?.length === 0) {
+        expect(command.endsWith('{}')).toBe(true);
+      }
+    },
+  );
 });

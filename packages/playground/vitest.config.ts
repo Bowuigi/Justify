@@ -5,7 +5,7 @@ export default defineConfig({
     name: 'playground',
     environment: 'jsdom',
     pool: 'vmThreads',
-    setupFiles: ['./test-setup.ts'],
+    setupFiles: ['../../test-setup.ts', './test-setup.ts'],
     exclude: ['e2e/**', 'node_modules/**'],
   },
 });

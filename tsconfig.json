@@ -26,5 +26,5 @@
       "react-dom/*": ["./node_modules/preact/compat/"]
     }
   },
-  "include": ["vitest.d.ts", "packages/**/*.ts"]
+  "include": ["vitest.d.ts", "test-setup.ts", "packages/**/*.ts"]
 }

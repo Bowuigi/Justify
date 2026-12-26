@@ -104,6 +104,12 @@
       }
     },
     {
+      "files": ["test-setup.ts"],
+      "env": {
+        "node": true
+      }
+    },
+    {
       "files": ["packages/inferencer/mk-codegen.ts"],
       "rules": {
         "no-inline-comments": "allow",

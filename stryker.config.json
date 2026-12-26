@@ -12,6 +12,8 @@
   "coverageAnalysis": "perTest",
   "disableTypeChecks": false,
   "incremental": true,
+  "ignoreStatic": true,
+  "concurrency": 2,
   "mutate": [
     "packages/**/*.+(ts|tsx)",
     "!packages/*/tests/**",

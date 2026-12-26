@@ -1,7 +1,12 @@
+# Reference papers
 papers/
+# NPM install data
 node_modules/
+# Vitest coverage
 coverage/
+# Bug reproduction information
 repro/
 
-# stryker temp files
+# StrykerJS temp files
 .stryker-tmp
+reports/

@@ -34,7 +34,7 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run fmt:check
-      - run: npx vitest run
+      - run: npm run test:run
       - run: npm run build -w @justify/playground
       - name: Check codegen drift
         run: |
@@ -65,9 +65,9 @@ jobs:
       - name: Run mutation tests
         run: |
           if [ "${{ github.event_name }}" = "schedule" ]; then
-            npx stryker run --incremental --force
+            npm run mutate -- --force
           else
-            npx stryker run --incremental
+            npm run mutate
           fi
       - name: Upload mutation report
         if: always()

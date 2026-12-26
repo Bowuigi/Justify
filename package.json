@@ -10,9 +10,11 @@
     "fmt:check": "oxfmt --check",
     "lint": "oxlint",
     "lint:fix": "oxlint --fix",
+    "mutate": "stryker run --incremental",
     "prepare": "husky",
     "test": "vitest",
-    "test:coverage": "vitest --coverage"
+    "test:coverage": "vitest --coverage",
+    "test:run": "vitest run"
   },
   "devDependencies": {
     "@bowuigi/jtd-validator-generator": "npm:@jsr/bowuigi__jtd-validator-generator@^1.0.2",

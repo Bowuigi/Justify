@@ -11,5 +11,13 @@
   "testRunner_comment": "Take a look at https://stryker-mutator.io/docs/stryker-js/vitest-runner for information about the vitest plugin.",
   "coverageAnalysis": "perTest",
   "disableTypeChecks": false,
-  "incremental": true
+  "incremental": true,
+  "mutate": [
+    "packages/**/*.+(ts|tsx)",
+    "!packages/*/tests/**",
+    "!packages/*/codegen/**",
+    "!packages/*/test-setup.ts",
+    "!packages/*/vitest.config.ts",
+    "!packages/*/vite.config.ts"
+  ]
 }

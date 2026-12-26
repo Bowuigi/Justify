@@ -4,5 +4,8 @@
   "type": "module",
   "exports": {
     ".": "./lib.ts"
+  },
+  "dependencies": {
+    "@justify/core": "*"
   }
 }

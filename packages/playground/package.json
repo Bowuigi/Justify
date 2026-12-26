@@ -9,6 +9,11 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
+    "@justify/core": "*",
+    "@justify/inferencer": "*",
+    "@justify/markdown-dsl": "*",
+    "@justify/tex-extractor": "*",
+    "@justify/validator": "*",
     "@preact/signals": "^2.11.2",
     "codejar": "^5.0.0",
     "codejar-linenumbers": "^1.0.1",

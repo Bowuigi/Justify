@@ -39,5 +39,8 @@
       "oxlint --no-error-on-unmatched-pattern",
       "oxfmt --no-error-on-unmatched-pattern"
     ]
+  },
+  "engines": {
+    "node": ">=24"
   }
 }

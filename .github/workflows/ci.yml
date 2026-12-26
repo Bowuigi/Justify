@@ -57,7 +57,7 @@ jobs:
           fi
 
   e2e:
-    name: E2E test
+    name: E2E testing
     needs: fast
     runs-on: ubuntu-latest
     steps:
@@ -91,7 +91,7 @@ jobs:
           path: packages/playground/playwright-report
 
   mutation:
-    name: Mutation test
+    name: Mutation testing
     needs: fast
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -131,9 +131,26 @@ jobs:
           name: mutation-report
           path: reports/mutation/mutation.html
 
+  exploratory_pbt:
+    name: Exploratory property-based testing
+    needs: fast
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Run tests with larger fast-check run multiplier
+        env:
+          FAST_CHECK_NUM_RUNS_MULTIPLIER: '5'
+        run: npm run test:run -- --testTimeout=30000
+
   deploy:
     name: Deploy playground
-    needs: [e2e, mutation]
+    needs: [e2e, mutation, exploratory_pbt]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     concurrency:

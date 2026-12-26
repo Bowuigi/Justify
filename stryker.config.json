@@ -6,7 +6,7 @@
   "coverageAnalysis": "perTest",
   "disableTypeChecks": false,
   "incremental": true,
-  "ignoreStatic": true,
+  "ignoreStatic": false,
   "concurrency": 2,
   "thresholds": {
     "high": 80,

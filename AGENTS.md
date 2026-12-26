@@ -56,6 +56,13 @@ Stdout carries data only. Every diagnostic, read error, and usage error goes to 
 
 - Vitest is setup using projects. The root `vitest.config.ts` points to `packages/*`.
 - The custom matchers are defined in `packages/*/test-setup.ts` and typed in `vitest.d.ts`. Use them in new tests if available, and extend them if appropiate.
+- To watch a CI run without verbose refresh logs, run `gh run watch <run-id> --compact --exit-status -i 15`.
+- To inspect mutation survivors, download the `mutation-report` artifact and filter `mutation.json` with `jq`:
+
+```sh
+gh run download <run-id> -n mutation-report
+jq '.files | to_entries[] | {file: .key, mutants: [.value.mutants[] | select(.status == "Survived" or .status == "NoCoverage") | {status, mutatorName, line: .location.start.line, replacement}]} | select(.mutants | length > 0)' mutation.json
+```
 
 ## Conventions
 

@@ -158,9 +158,11 @@ function patternFrom(system: System): string {
   return pattern.from;
 }
 
-describe('term syntax category annotations', () => {
-  it('uses the explicit category of a prim_neq constructor', () => {
-    const { extracted, diagnostics } = extract(sample('(term/lambda x t e)'));
+describe('runPipeline prim_neq syntax category annotations', () => {
+  it('should use the explicit category of a prim_neq constructor', () => {
+    const markdown = sample('(term/lambda x t e)');
+
+    const { extracted, diagnostics } = extract(markdown);
 
     expect(diagnostics).toEqual([]);
     expect(primNeqTerm(extracted)).toEqual({
@@ -176,8 +178,10 @@ describe('term syntax category annotations', () => {
     expect(validateSystem(extracted, '<test>')).toEqual([]);
   });
 
-  it('emits <unknown> for an unannotated prim_neq constructor', () => {
-    const { extracted, diagnostics } = extract(sample('(lambda x t e)'));
+  it('should emit <unknown> for an unannotated prim_neq constructor', () => {
+    const markdown = sample('(lambda x t e)');
+
+    const { extracted, diagnostics } = extract(markdown);
 
     expect(diagnostics).toEqual([]);
     expect(primNeqTerm(extracted)).toEqual({
@@ -190,20 +194,29 @@ describe('term syntax category annotations', () => {
         { is: 'ref', to: 'e' },
       ],
     });
+    expect(validateSystem(extracted, '<test>').map(diagnostic => diagnostic.code)).toEqual(
+      expect.arrayContaining(['VI-I', 'ODS-S']),
+    );
+  });
+});
 
-    const codes = validateSystem(extracted, '<test>').map(diagnostic => diagnostic.code);
-    expect(codes).toContain('VI-I');
-    expect(codes).toContain('ODS-S');
+describe('runPipeline conclusion syntax category annotations', () => {
+  it('should honor a defined category annotation outside prim_neq', () => {
+    const markdown = outsideSample('(type/arrow x t)');
+
+    const { extracted, diagnostics } = extract(markdown);
+
+    expect(diagnostics).toEqual([]);
+    expect(patternFrom(extracted)).toBe('type');
+    expect(validateSystem(extracted, '<test>')).toEqual([]);
   });
 
-  it('honors annotations outside prim_neq', () => {
-    const defined = extract(outsideSample('(type/arrow x t)'));
-    expect(defined.diagnostics).toEqual([]);
-    expect(patternFrom(defined.extracted)).toBe('type');
-    expect(validateSystem(defined.extracted, '<test>')).toEqual([]);
+  it('should preserve an undefined category annotation outside prim_neq', () => {
+    const markdown = outsideSample('(missing/arrow x t)');
 
-    const undefinedCategory = extract(outsideSample('(missing/arrow x t)'));
-    expect(undefinedCategory.diagnostics).toEqual([]);
-    expect(patternFrom(undefinedCategory.extracted)).toBe('missing');
+    const { extracted, diagnostics } = extract(markdown);
+
+    expect(diagnostics).toEqual([]);
+    expect(patternFrom(extracted)).toBe('missing');
   });
 });

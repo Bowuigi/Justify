@@ -86,9 +86,11 @@ function tagArgument(system: ReturnType<typeof extract>['extracted']): Term {
   return term;
 }
 
-describe('prim_not_con tag annotations', () => {
-  it('converts an annotated tag to a nullary constructor', () => {
-    const { extracted, diagnostics } = extract(sample('(bool/true)'));
+describe('runPipeline prim_not_con tag annotations', () => {
+  it('should convert an annotated tag to a nullary constructor', () => {
+    const markdown = sample('(bool/true)');
+
+    const { extracted, diagnostics } = extract(markdown);
 
     expect(diagnostics).toEqual([]);
     expect(tagArgument(extracted)).toEqual({
@@ -100,8 +102,10 @@ describe('prim_not_con tag annotations', () => {
     expect(validateSystem(extracted, '<test>')).toEqual([]);
   });
 
-  it('emits <unknown> for an unannotated tag', () => {
-    const { extracted, diagnostics } = extract(sample('(true)'));
+  it('should emit <unknown> for an unannotated tag', () => {
+    const markdown = sample('(true)');
+
+    const { extracted, diagnostics } = extract(markdown);
 
     expect(diagnostics).toEqual([]);
     expect(tagArgument(extracted)).toEqual({
@@ -110,9 +114,8 @@ describe('prim_not_con tag annotations', () => {
       tag: 'true',
       args: [],
     });
-
-    const codes = validateSystem(extracted, '<test>').map(diagnostic => diagnostic.code);
-    expect(codes).toContain('VI-I');
-    expect(codes).toContain('ODS-S');
+    expect(validateSystem(extracted, '<test>').map(diagnostic => diagnostic.code)).toEqual(
+      expect.arrayContaining(['VI-I', 'ODS-S']),
+    );
   });
 });

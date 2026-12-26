@@ -17,6 +17,9 @@
   "devDependencies": {
     "@bowuigi/jtd-validator-generator": "npm:@jsr/bowuigi__jtd-validator-generator@^1.0.2",
     "@fast-check/vitest": "^0.6.2",
+    "@stryker-mutator/core": "^10.2.0",
+    "@stryker-mutator/typescript-checker": "^10.2.0",
+    "@stryker-mutator/vitest-runner": "^10.2.0",
     "@types/node": "^26.4.1",
     "@vitest/coverage-v8": "^5.0.0",
     "husky": "^9.1.7",
@@ -25,6 +28,7 @@
     "oxlint": "^1.81.0",
     "oxlint-tsgolint": "^7.0.2001",
     "peggy": "^5.1.0",
+    "typescript": "^7.1.2",
     "vitest": "^5.0.0"
   },
   "lint-staged": {

@@ -2,3 +2,6 @@ papers/
 node_modules/
 coverage/
 repro/
+
+# stryker temp files
+.stryker-tmp

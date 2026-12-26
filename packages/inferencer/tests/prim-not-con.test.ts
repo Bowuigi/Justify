@@ -1,4 +1,3 @@
-import type { System } from '@justify/core';
 import { describe, expect, it } from 'vitest';
 
 import { performQuery } from '../lib.ts';
@@ -14,123 +13,86 @@ import {
   ref,
   rule,
   type Rule,
+  successorValue as successor,
+  valueSystem,
+  zeroValue as zero,
 } from './helpers.ts';
-
-const zero = coreCon('value', 'zero', []);
-const successor = coreCon('value', 'succ', [zero]);
 
 const notSuccPremise: Premise = {
   relation: 'prim_not_con',
   args: [coreCon('value', 'succ', []), ref('item')],
 };
-const pairNotSuccPremise: Premise = {
-  relation: 'prim_not_con',
-  args: [coreCon('value', 'succ', []), ref('left')],
-};
-const pairTermPremise: Premise = {
-  relation: 'prim_not_con',
-  args: [coreCon('value', 'succ', []), coreCon('value', 'pair', [ref('left'), ref('right')])],
-};
 const isZeroPremise: Premise = { relation: 'isZero', args: [ref('item')] };
 const isSuccessorPremise: Premise = { relation: 'isSuccessor', args: [ref('item')] };
-const leftIsZeroPremise: Premise = { relation: 'leftIsZero', args: [ref('left')] };
 
 function notSuccRule(id: string, premises: Array<Premise>): Rule {
   return rule(id, { item: 'i' }, { item: ref('item') }, premises);
 }
 
 function pairRule(id: string, premises: Array<Premise>): Rule {
-  return rule(
-    id,
-    { left: 'l', right: 'r' },
-    { item: coreCon('value', 'pair', [ref('left'), ref('right')]) },
-    premises,
-  );
+  return rule(id, { left: 'l', right: 'r' }, { item: pair(ref('left'), ref('right')) }, premises);
 }
 
-const fixtureSystem = {
-  description: 'A minimal system for prim_not_con premise tests',
-  syntax: {
-    value: {
-      description: 'Values',
-      suggestions: ['v'],
-      grammar: [
+const fixtureSystem = valueSystem('A minimal system for prim_not_con premise tests', {
+  isZero: makeRelation('A zero value', ['item'], [rule('zero', {}, { item: zero }, [])]),
+  isSuccessor: makeRelation(
+    'A successor value',
+    ['item'],
+    [rule('successor', {}, { item: successor }, [])],
+  ),
+  leftIsZero: makeRelation(
+    'The left is zero',
+    ['left'],
+    [rule('zero-left', {}, { left: zero }, [])],
+  ),
+  isNotSucc: makeRelation(
+    'A value that is not a successor',
+    ['item'],
+    [notSuccRule('not-succ', [notSuccPremise])],
+  ),
+  notSuccBeforeBinding: makeRelation(
+    'Not a successor before the binding',
+    ['item'],
+    [notSuccRule('not-succ-before', [notSuccPremise, isZeroPremise])],
+  ),
+  notSuccAfterBinding: makeRelation(
+    'Not a successor after the binding',
+    ['item'],
+    [notSuccRule('not-succ-after', [isZeroPremise, notSuccPremise])],
+  ),
+  notSuccConflict: makeRelation(
+    'A successor is rejected',
+    ['item'],
+    [notSuccRule('not-succ-conflict', [isSuccessorPremise, notSuccPremise])],
+  ),
+  notSuccConflictBefore: makeRelation(
+    'A successor is rejected when the constraint precedes the binding',
+    ['item'],
+    [notSuccRule('not-succ-conflict-before', [notSuccPremise, isSuccessorPremise])],
+  ),
+  pairNotSuccLeft: makeRelation(
+    'A pair whose left is not a successor',
+    ['item'],
+    [
+      pairRule('pair-not-succ-left', [
+        { relation: 'prim_not_con', args: [coreCon('value', 'succ', []), ref('left')] },
+      ]),
+    ],
+  ),
+  pairNotSuccResolved: makeRelation(
+    'A pair with a resolved left',
+    ['item'],
+    [
+      pairRule('pair-not-succ-resolved', [
         {
-          id: 'zero',
-          description: 'The zero value',
-          tex_parts: ['0'],
-          fixity: 'none',
-          arguments: [],
+          relation: 'prim_not_con',
+          args: [coreCon('value', 'succ', []), pair(ref('left'), ref('right'))],
         },
-        {
-          id: 'succ',
-          description: 'The successor of a value',
-          tex_parts: ['S'],
-          fixity: 'prefix',
-          arguments: [{ from: 'value', id: 'value', tex: 'v' }],
-        },
-        {
-          id: 'pair',
-          description: 'A pair of values',
-          tex_parts: ['(', ',', ')'],
-          fixity: 'infix',
-          arguments: [
-            { from: 'value', id: 'left', tex: 'l' },
-            { from: 'value', id: 'right', tex: 'r' },
-          ],
-        },
-      ],
-    },
-  },
-  relations: {
-    isZero: makeRelation('A zero value', ['item'], [rule('zero', {}, { item: zero }, [])]),
-    isSuccessor: makeRelation(
-      'A successor value',
-      ['item'],
-      [rule('successor', {}, { item: successor }, [])],
-    ),
-    leftIsZero: makeRelation(
-      'The left is zero',
-      ['left'],
-      [rule('zero-left', {}, { left: zero }, [])],
-    ),
-    isNotSucc: makeRelation(
-      'A value that is not a successor',
-      ['item'],
-      [notSuccRule('not-succ', [notSuccPremise])],
-    ),
-    notSuccBeforeBinding: makeRelation(
-      'Not a successor before the binding',
-      ['item'],
-      [notSuccRule('not-succ-before', [notSuccPremise, isZeroPremise])],
-    ),
-    notSuccAfterBinding: makeRelation(
-      'Not a successor after the binding',
-      ['item'],
-      [notSuccRule('not-succ-after', [isZeroPremise, notSuccPremise])],
-    ),
-    notSuccConflict: makeRelation(
-      'A successor is rejected',
-      ['item'],
-      [notSuccRule('not-succ-conflict', [isSuccessorPremise, notSuccPremise])],
-    ),
-    notSuccConflictBefore: makeRelation(
-      'A successor is rejected when the constraint precedes the binding',
-      ['item'],
-      [notSuccRule('not-succ-conflict-before', [notSuccPremise, isSuccessorPremise])],
-    ),
-    pairNotSuccLeft: makeRelation(
-      'A pair whose left is not a successor',
-      ['item'],
-      [pairRule('pair-not-succ-left', [pairNotSuccPremise])],
-    ),
-    pairNotSuccResolved: makeRelation(
-      'A pair with a resolved left',
-      ['item'],
-      [pairRule('pair-not-succ-resolved', [pairTermPremise, leftIsZeroPremise])],
-    ),
-  },
-} satisfies System;
+        { relation: 'leftIsZero', args: [ref('left')] },
+      ]),
+    ],
+  ),
+});
 
 describe('prim_not_con premise bindings', () => {
   it('should succeed without constraints for a different ground constructor', () => {

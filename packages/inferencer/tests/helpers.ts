@@ -126,6 +126,48 @@ export function pair(left: CoreTerm, right: CoreTerm): CoreTermCon {
   return coreCon('value', 'pair', [left, right]);
 }
 
+export const zeroValue = coreCon('value', 'zero', []);
+export const successorValue = coreCon('value', 'succ', [zeroValue]);
+
+export function valueSystem(description: string, relations: System['relations']): System {
+  return {
+    description,
+    syntax: {
+      value: {
+        description: 'Values',
+        suggestions: ['v'],
+        grammar: [
+          {
+            id: 'zero',
+            description: 'The zero value',
+            tex_parts: ['0'],
+            fixity: 'none',
+            arguments: [],
+          },
+          {
+            id: 'succ',
+            description: 'The successor of a value',
+            tex_parts: ['S'],
+            fixity: 'prefix',
+            arguments: [{ from: 'value', id: 'value', tex: 'v' }],
+          },
+          {
+            id: 'pair',
+            description: 'A pair of values',
+            tex_parts: ['(', ',', ')'],
+            fixity: 'infix',
+            arguments: [
+              { from: 'value', id: 'left', tex: 'l' },
+              { from: 'value', id: 'right', tex: 'r' },
+            ],
+          },
+        ],
+      },
+    },
+    relations,
+  };
+}
+
 export function query(
   relation: string,
   args: Array<CoreTerm>,

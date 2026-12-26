@@ -1,9 +1,7 @@
-import type { System } from '@justify/core';
 import { describe, expect, it } from 'vitest';
 
 import { performQuery } from '../lib.ts';
 import {
-  coreCon,
   derivationOf,
   expectOneSolution,
   expectSolutions,
@@ -14,111 +12,77 @@ import {
   ref,
   rule,
   type Rule,
+  successorValue as successor,
+  valueSystem,
+  zeroValue as zero,
 } from './helpers.ts';
 
-const zero = coreCon('value', 'zero', []);
-const successor = coreCon('value', 'succ', [zero]);
 const primNeq: Premise = { relation: 'prim_neq', args: [ref('left'), ref('right')] };
 
 function differentRule(id: string, premises: Array<Premise>): Rule {
   return rule(id, { left: 'l', right: 'r' }, { left: ref('left'), right: ref('right') }, premises);
 }
 
-const fixtureSystem = {
-  description: 'A minimal system for prim_neq premise tests',
-  syntax: {
-    value: {
-      description: 'Values',
-      suggestions: ['v'],
-      grammar: [
-        {
-          id: 'zero',
-          description: 'The zero value',
-          tex_parts: ['0'],
-          fixity: 'none',
-          arguments: [],
-        },
-        {
-          id: 'succ',
-          description: 'The successor of a value',
-          tex_parts: ['S'],
-          fixity: 'prefix',
-          arguments: [{ from: 'value', id: 'value', tex: 'v' }],
-        },
-        {
-          id: 'pair',
-          description: 'A pair of values',
-          tex_parts: ['(', ',', ')'],
-          fixity: 'infix',
-          arguments: [
-            { from: 'value', id: 'left', tex: 'l' },
-            { from: 'value', id: 'right', tex: 'r' },
-          ],
-        },
-      ],
-    },
-  },
-  relations: {
-    different: makeRelation(
-      'Two different values',
-      ['left', 'right'],
-      [differentRule('diff', [primNeq])],
-    ),
-    differentPair: makeRelation(
-      'A pair with different values',
-      ['item'],
-      [
-        rule('diff-pair', { left: 'l', right: 'r' }, { item: pair(ref('left'), ref('right')) }, [
-          primNeq,
-        ]),
-      ],
-    ),
-    zeroValue: makeRelation('A zero value', ['item'], [rule('zero', {}, { item: zero }, [])]),
-    successorValue: makeRelation(
-      'A successor value',
-      ['item'],
-      [rule('successor', {}, { item: successor }, [])],
-    ),
-    differentAfterBindings: makeRelation(
-      'Different values after bindings',
-      ['left', 'right'],
-      [
-        differentRule('diff-after-bindings', [
-          { relation: 'zeroValue', args: [ref('left')] },
-          { relation: 'successorValue', args: [ref('right')] },
-          primNeq,
-        ]),
-      ],
-    ),
-    differentWithBoundSide: makeRelation(
-      'Different values with one bound side',
-      ['left', 'right'],
-      [differentRule('diff-bound-side', [{ relation: 'zeroValue', args: [ref('left')] }, primNeq])],
-    ),
-    differentBeforeBindings: makeRelation(
-      'Different values before bindings',
-      ['left', 'right'],
-      [
-        differentRule('diff-before-bindings', [
-          primNeq,
-          { relation: 'zeroValue', args: [ref('left')] },
-          { relation: 'successorValue', args: [ref('right')] },
-        ]),
-      ],
-    ),
-    differentBeforeEqualBindings: makeRelation(
-      'Equal values before bindings',
-      ['left', 'right'],
-      [
-        differentRule('diff-before-equal-bindings', [
-          primNeq,
-          { relation: 'zeroValue', args: [ref('left')] },
-          { relation: 'zeroValue', args: [ref('right')] },
-        ]),
-      ],
-    ),
-  },
-} satisfies System;
+const fixtureSystem = valueSystem('A minimal system for prim_neq premise tests', {
+  different: makeRelation(
+    'Two different values',
+    ['left', 'right'],
+    [differentRule('diff', [primNeq])],
+  ),
+  differentPair: makeRelation(
+    'A pair with different values',
+    ['item'],
+    [
+      rule('diff-pair', { left: 'l', right: 'r' }, { item: pair(ref('left'), ref('right')) }, [
+        primNeq,
+      ]),
+    ],
+  ),
+  zeroValue: makeRelation('A zero value', ['item'], [rule('zero', {}, { item: zero }, [])]),
+  successorValue: makeRelation(
+    'A successor value',
+    ['item'],
+    [rule('successor', {}, { item: successor }, [])],
+  ),
+  differentAfterBindings: makeRelation(
+    'Different values after bindings',
+    ['left', 'right'],
+    [
+      differentRule('diff-after-bindings', [
+        { relation: 'zeroValue', args: [ref('left')] },
+        { relation: 'successorValue', args: [ref('right')] },
+        primNeq,
+      ]),
+    ],
+  ),
+  differentWithBoundSide: makeRelation(
+    'Different values with one bound side',
+    ['left', 'right'],
+    [differentRule('diff-bound-side', [{ relation: 'zeroValue', args: [ref('left')] }, primNeq])],
+  ),
+  differentBeforeBindings: makeRelation(
+    'Different values before bindings',
+    ['left', 'right'],
+    [
+      differentRule('diff-before-bindings', [
+        primNeq,
+        { relation: 'zeroValue', args: [ref('left')] },
+        { relation: 'successorValue', args: [ref('right')] },
+      ]),
+    ],
+  ),
+  differentBeforeEqualBindings: makeRelation(
+    'Equal values before bindings',
+    ['left', 'right'],
+    [
+      differentRule('diff-before-equal-bindings', [
+        primNeq,
+        { relation: 'zeroValue', args: [ref('left')] },
+        { relation: 'zeroValue', args: [ref('right')] },
+      ]),
+    ],
+  ),
+});
 
 describe('prim_neq ground and pair matching', () => {
   it('should succeed without constraints for different ground constructors', () => {

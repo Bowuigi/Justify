@@ -92,8 +92,9 @@ describe('CLI validate system', () => {
 
     expect(run.exitCode).toBe(1);
     expect(run.stdout).toBe('');
-    expect(run.stderr).toContain(missing);
-    expect(run.stderr).toContain('ENOENT');
+    expect(run.stderr).toBe(
+      `${missing}, Error: ENOENT: no such file or directory, open '${missing}'`,
+    );
   });
 
   it('should fail with diagnostics for invalid JSON content', async () => {
@@ -131,7 +132,10 @@ describe('CLI validate query inputs', () => {
     const run = await runCli(['validate', 'query', missing, natQueryEqual]);
 
     expect(run.exitCode).toBe(1);
-    expect(run.stderr).toContain(missing);
+    expect(run.stdout).toBe('');
+    expect(run.stderr).toBe(
+      `${missing}, Error: ENOENT: no such file or directory, open '${missing}'`,
+    );
   });
 
   it('should fail with exit code 1 when query file cannot be read', async () => {
@@ -140,7 +144,10 @@ describe('CLI validate query inputs', () => {
     const run = await runCli(['validate', 'query', natSystem, missing]);
 
     expect(run.exitCode).toBe(1);
-    expect(run.stderr).toContain(missing);
+    expect(run.stdout).toBe('');
+    expect(run.stderr).toBe(
+      `${missing}, Error: ENOENT: no such file or directory, open '${missing}'`,
+    );
   });
 });
 
@@ -221,7 +228,10 @@ describe('CLI validate query-result inputs', () => {
     const run = await runCli(['validate', 'query-result', missing, resultFile]);
 
     expect(run.exitCode).toBe(1);
-    expect(run.stderr).toContain(missing);
+    expect(run.stdout).toBe('');
+    expect(run.stderr).toBe(
+      `${missing}, Error: ENOENT: no such file or directory, open '${missing}'`,
+    );
   });
 
   it('should fail with exit code 1 when query-result file cannot be read', async () => {
@@ -230,7 +240,10 @@ describe('CLI validate query-result inputs', () => {
     const run = await runCli(['validate', 'query-result', natSystem, missing]);
 
     expect(run.exitCode).toBe(1);
-    expect(run.stderr).toContain(missing);
+    expect(run.stdout).toBe('');
+    expect(run.stderr).toBe(
+      `${missing}, Error: ENOENT: no such file or directory, open '${missing}'`,
+    );
   });
 });
 

@@ -168,3 +168,27 @@ describe('prettySolution derivations', () => {
     );
   });
 });
+
+describe('prettySolution sibling premises', () => {
+  it('should separate multiple sibling premises with no extra separator text', () => {
+    const solution: QueryResultSolution = {
+      variables: {},
+      constraints: emptyConstraints(),
+      derivation: {
+        rule: 'pair',
+        relation: 'both',
+        args: [literal('a'), literal('b')],
+        premises: [
+          { rule: 'left', relation: 'ok', args: [literal('a')], premises: [] },
+          { rule: 'right', relation: 'ok', args: [literal('b')], premises: [] },
+        ],
+      },
+    };
+
+    const output = renderPretty(solution);
+
+    expect(output).toBe(
+      ['Derivation', '[pair] both(!a, !b)', '│ [left] ok(!a)', '│ [right] ok(!b)'].join('\n'),
+    );
+  });
+});

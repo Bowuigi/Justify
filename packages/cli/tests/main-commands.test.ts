@@ -85,7 +85,10 @@ describe('CLI infer argument and read errors', () => {
       const run = await runCli(args);
 
       expect(run.exitCode).toBe(1);
-      expect(run.stderr).toContain(missing);
+      expect(run.stdout).toBe('');
+      expect(run.stderr).toBe(
+        `${missing}, Error: ENOENT: no such file or directory, open '${missing}'`,
+      );
     },
   );
 });
@@ -154,7 +157,9 @@ describe('CLI to-tex', () => {
 
     expect(run.exitCode).toBe(1);
     expect(run.stdout).toBe('');
-    expect(run.stderr).toContain(missing);
+    expect(run.stderr).toBe(
+      `${missing}, Error: ENOENT: no such file or directory, open '${missing}'`,
+    );
   });
 
   it('should report diagnostics when the system file fails JSON parsing', async () => {
@@ -200,7 +205,9 @@ describe('CLI from-markdown', () => {
 
     expect(run.exitCode).toBe(1);
     expect(run.stdout).toBe('');
-    expect(run.stderr).toContain(missing);
+    expect(run.stderr).toBe(
+      `${missing}, Error: ENOENT: no such file or directory, open '${missing}'`,
+    );
   });
 
   it('should report diagnostics and exit 1 while still printing extracted JSON on invalid markdown', async () => {

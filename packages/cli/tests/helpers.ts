@@ -1,8 +1,10 @@
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { stripVTControlCharacters } from 'node:util';
 
-import { vi } from 'vitest';
+import { afterEach, beforeEach, vi } from 'vitest';
 
 export const repoRoot = path.resolve(import.meta.dirname, '../../..');
 export const natSystem = path.join(repoRoot, 'examples/nat/system.json');
@@ -18,6 +20,39 @@ export interface CliRun {
   exitCode: number | string | null | undefined;
   stdout: string;
   stderr: string;
+}
+
+export interface TempDir {
+  path: (...parts: Array<string>) => string;
+  write: (name: string, content: string) => Promise<string>;
+}
+
+export function useTempDir(prefix: string): TempDir {
+  let dir = '';
+
+  beforeEach(async () => {
+    dir = await mkdtemp(path.join(tmpdir(), prefix));
+  });
+
+  afterEach(async () => {
+    if (dir !== '') {
+      await rm(dir, { recursive: true, force: true });
+      dir = '';
+    }
+  });
+
+  return {
+    path: (...parts) => path.join(dir, ...parts),
+    write: async (name, content) => {
+      const filePath = path.join(dir, name);
+      await writeFile(filePath, content, { encoding: 'utf8' });
+      return filePath;
+    },
+  };
+}
+
+export function enoentMessage(filePath: string): string {
+  return `${filePath}, Error: ENOENT: no such file or directory, open '${filePath}'`;
 }
 
 export function captureStream(stream: NodeJS.WriteStream): StreamSnapshot {

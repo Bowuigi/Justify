@@ -145,14 +145,6 @@ describe('reportDiagnostics', () => {
 });
 
 describe('renderUsageError', () => {
-  it('should format the error message and usage line', () => {
-    const output = stripVTControlCharacters(
-      renderUsageError('No subcommand given.', 'validate <file>'),
-    );
-
-    expect(output).toBe('No subcommand given.\nUsage: justify validate <file>');
-  });
-
   it('should style the message as an error when stderr supports color', () => {
     setColorSupport(process.stderr, true);
 

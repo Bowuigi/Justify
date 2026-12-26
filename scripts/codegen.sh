@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 
 set -euo pipefail
+export LC_ALL=C
 script_dir="$(dirname "$(realpath "$0")")"
+tmpdir="$(mktemp -d "${TMPDIR:-/tmp}/justify-codegen.XXXXXX")"
+trap 'rm -rf "${tmpdir}"' EXIT
 
 ## @justify/markdown-dsl
 
@@ -23,7 +26,7 @@ npx peggy --format es --dts --return-types "$(jq -n -c '{
 }')" -o packages/markdown-dsl/codegen/rule-parser.js packages/markdown-dsl/formats/rule.peggyjs
 
 # Makes the new types available to later passes
-oxfmt packages/markdown-dsl/codegen/rule-parser.d.ts
+npx oxfmt packages/markdown-dsl/codegen/rule-parser.d.ts
 
 ### @justify/core and @justify/markdown-dsl ###
 
@@ -46,12 +49,12 @@ for input in "${!input_output[@]}"; do
     jtd-codegen --typescript-out "${output}" "${schema_file}"
     mv "${output}/index.ts" "${output}/${schema}-types.d.ts"
 
-    tempfile="$(mktemp justify-codegen.XXXXX)"
+    tempfile="${tmpdir}/${schema}-types.d.ts"
     awk -f "${script_dir}/correct-fixity-from-jtd-codegen.awk" "${output}/${schema}-types.d.ts" > "${tempfile}"
     mv "${tempfile}" "${output}/${schema}-types.d.ts"
 
     echo "--- Generating JSON validator for ${schema} ---"
-    deno x jsr:@bowuigi/jtd-validator-generator "${schema_file}" > "${output}/${schema}-validator.ts"
+    node node_modules/@bowuigi/jtd-validator-generator/src/entrypoint.js "${schema_file}" > "${output}/${schema}-validator.ts"
   done
 
   echo '--- Generating barrel file for types ---'
@@ -71,4 +74,4 @@ rm -f fused.ts
 awk -f "${script_dir}/generate-fused-traversal-for-validator.awk" ../modules/*.ts > fused.ts
 cd ../../.. || exit 1
 
-oxfmt packages/*/codegen/
+npx oxfmt packages/*/codegen/

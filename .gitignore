@@ -1,4 +1,20 @@
+# Reference papers
 papers/
+# NPM install data
 node_modules/
+# Vitest coverage
 coverage/
+# Bug reproduction information
 repro/
+
+# StrykerJS temp files
+.stryker-tmp
+reports/
+
+# Agent skills
+.agents/
+
+# Playwright artifacts
+test-results/
+playwright-report/
+blob-report/

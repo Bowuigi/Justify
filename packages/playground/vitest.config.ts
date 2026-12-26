@@ -6,5 +6,6 @@ export default defineConfig({
     environment: 'jsdom',
     pool: 'vmThreads',
     setupFiles: ['./test-setup.ts'],
+    exclude: ['e2e/**', 'node_modules/**'],
   },
 });

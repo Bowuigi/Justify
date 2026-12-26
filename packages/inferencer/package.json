@@ -6,6 +6,7 @@
     ".": "./lib.ts"
   },
   "dependencies": {
+    "@justify/core": "*",
     "fast-equals": "^6.2.2"
   }
 }

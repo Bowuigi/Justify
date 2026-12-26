@@ -5,25 +5,33 @@
   ],
   "type": "module",
   "scripts": {
-    "codegen": "sh scripts/codegen.sh",
+    "codegen": "bash scripts/codegen.sh",
     "fmt": "oxfmt",
     "fmt:check": "oxfmt --check",
     "lint": "oxlint",
     "lint:fix": "oxlint --fix",
+    "mutate": "stryker run --incremental",
     "prepare": "husky",
     "test": "vitest",
-    "test:coverage": "vitest --coverage"
+    "test:coverage": "vitest --coverage",
+    "test:e2e": "npm run test:e2e -w @justify/playground",
+    "test:run": "vitest run"
   },
   "devDependencies": {
     "@bowuigi/jtd-validator-generator": "npm:@jsr/bowuigi__jtd-validator-generator@^1.0.2",
+    "@fast-check/vitest": "^0.6.2",
+    "@stryker-mutator/core": "^10.2.0",
+    "@stryker-mutator/typescript-checker": "^10.2.0",
+    "@stryker-mutator/vitest-runner": "^10.2.0",
     "@types/node": "^26.4.1",
     "@vitest/coverage-v8": "^5.0.0",
     "husky": "^9.1.7",
     "lint-staged": "^17.4.1",
-    "oxfmt": "^0.72.0",
+    "oxfmt": "^0.84.0",
     "oxlint": "^1.81.0",
     "oxlint-tsgolint": "^7.0.2001",
-    "peggy": "^5.1.0",
+    "peggy": "5.1.1",
+    "typescript": "^7.1.2",
     "vitest": "^5.0.0"
   },
   "lint-staged": {
@@ -31,5 +39,8 @@
       "oxlint --no-error-on-unmatched-pattern",
       "oxfmt --no-error-on-unmatched-pattern"
     ]
+  },
+  "engines": {
+    "node": ">=24"
   }
 }

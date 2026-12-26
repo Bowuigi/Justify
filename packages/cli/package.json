@@ -4,5 +4,12 @@
   "bin": {
     "justify": "main.ts"
   },
-  "type": "module"
+  "type": "module",
+  "dependencies": {
+    "@justify/core": "*",
+    "@justify/inferencer": "*",
+    "@justify/markdown-dsl": "*",
+    "@justify/tex-extractor": "*",
+    "@justify/validator": "*"
+  }
 }

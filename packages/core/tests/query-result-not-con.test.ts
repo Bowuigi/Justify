@@ -1,63 +1,53 @@
-import { queryResultFromJSONString, type Diagnostic, type QueryResult } from '@justify/core';
+import { queryResultFromJSONString } from '@justify/core';
 import { describe, expect, it } from 'vitest';
 
-function flatten(message: Diagnostic['message']): string {
-  return message.map(part => (typeof part === 'string' ? part : part.text)).join('');
-}
+import { missingPropertyDiagnostic, queryResultSolution } from './helpers.ts';
 
-function solution(constraints: unknown): QueryResult {
-  return { count: 1, solutions: [{ variables: {}, constraints }] } as QueryResult;
-}
+describe('queryResultFromJSONString', () => {
+  it('should accept an empty not_con constraint list', () => {
+    const input = JSON.stringify(queryResultSolution({ neq: [], not_con: [] }));
 
-function load(
-  json: unknown,
-): { success: false; diagnostics: Array<Diagnostic> } | { success: true } {
-  return queryResultFromJSONString('<test>', JSON.stringify(json));
-}
+    const result = queryResultFromJSONString('<test>', input);
 
-function hasMissingProperty(diagnostics: Array<Diagnostic>, property: string): boolean {
-  return diagnostics.some(diagnostic =>
-    flatten(diagnostic.message).includes(`missing required property "${property}"`),
-  );
-}
-
-describe('not_con constraint in QueryResult', () => {
-  it('rejects a QueryResult without not_con', () => {
-    const result = load(solution({ neq: [] }));
-
-    expect(result.success).toBe(false);
-    if (!result.success) {
-      expect(hasMissingProperty(result.diagnostics, 'not_con')).toBe(true);
-    }
+    expect(result.success).toBe(true);
   });
 
-  it('accepts not_con: []', () => {
-    expect(load(solution({ neq: [], not_con: [] })).success).toBe(true);
+  it('should accept a well-shaped not_con constraint element', () => {
+    const term = { is: 'con', from: 'number', tag: 'zero', args: [] };
+    const input = JSON.stringify(
+      queryResultSolution({ neq: [], not_con: [{ from: 'bool', tag: 'true', term }] }),
+    );
+
+    const result = queryResultFromJSONString('<test>', input);
+
+    expect(result.success).toBe(true);
   });
 
-  it('rejects a not_con element that misses term', () => {
-    const result = load(solution({ neq: [], not_con: [{ from: 'bool', tag: 'true' }] }));
+  it('should reject a QueryResult missing not_con', () => {
+    const input = JSON.stringify(queryResultSolution({ neq: [] }));
 
-    expect(result.success).toBe(false);
-    if (!result.success) {
-      expect(hasMissingProperty(result.diagnostics, 'term')).toBe(true);
-    }
+    const result = queryResultFromJSONString('<test>', input);
+
+    expect(result).toEqual({
+      success: false,
+      diagnostics: [
+        missingPropertyDiagnostic('<test>', 'not_con', ['solutions', 0, 'constraints']),
+      ],
+    });
   });
 
-  it('accepts a well-shaped not_con element', () => {
-    expect(
-      load(
-        solution({
-          neq: [],
-          not_con: [
-            {
-              from: 'bool',
-              tag: 'true',
-              term: { is: 'con', from: 'number', tag: 'zero', args: [] },
-            },
-          ],
-        }),
-      ).success,
-    ).toBe(true);
+  it('should reject a not_con element missing term', () => {
+    const input = JSON.stringify(
+      queryResultSolution({ neq: [], not_con: [{ from: 'bool', tag: 'true' }] }),
+    );
+
+    const result = queryResultFromJSONString('<test>', input);
+
+    expect(result).toEqual({
+      success: false,
+      diagnostics: [
+        missingPropertyDiagnostic('<test>', 'term', ['solutions', 0, 'constraints', 'not_con', 0]),
+      ],
+    });
   });
 });

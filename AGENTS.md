@@ -34,7 +34,7 @@ Prerequisites on PATH: `jtd-codegen` (`v0.4.1`, from the jtd-codegen GitHub rele
 - `packages/inferencer`: the microKanren query engine (`mk.ts`) and the rule codegen (`mk-codegen.ts`).
 - `packages/tex-extractor`: TeX and KaTeX extraction for System files.
 - `packages/markdown-dsl`: the Markdown DSL parsing pipeline, with extension support.
-- `packages/playground`: the web playground (React/Vite) with jsdom component tests.
+- `packages/playground`: the web playground (Preact/Vite with `@preact/compat`) with jsdom component tests.
 - `attic/`: deprecated and likely outdated. Do not touch it unless explicitly requested.
 - `examples/*`: the canonical samples. Use them as integration oracles after semantic changes.
 - `docs/*.md`: the human-readable and agent-readable format specifications. Read them before you write examples or tests.
@@ -50,7 +50,7 @@ npx @justify/cli to-tex <system.json> > out.sty
 npx @justify/cli from-markdown <system.jtf.md>
 ```
 
-Stdout carries data only. Every diagnostic, read error, and usage error goes to stderr. The CLI exits 0 only on a clean run. It exits 1 when it prints a diagnostic.
+Stdout carries data only. Every diagnostic, read error, and usage error goes to stderr. The CLI exits 0 only on a clean run. It exits 1 when it prints a diagnostic. If `from-markdown` produces diagnostics during conversion, it prints them to stderr, prints the partial converted JSON to stdout, and exits 1.
 
 ## Testing
 

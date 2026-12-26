@@ -6,19 +6,10 @@ import type {
   SystemRelation,
   SystemRelationRulePremise,
   Term,
-  TermCon,
 } from '@justify/core';
 import { describe, expect, it } from 'vitest';
 
-function ref(to: string): Term {
-  return { is: 'ref', to };
-}
-
-function con(from: string, tag: string, args: Array<Term>): TermCon {
-  return { is: 'con', from, tag, args };
-}
-
-const zero = con('value', 'zero', []);
+import { con, emptyConstraints, makeRule, makeValueSystem, ref, zeroTerm } from './fixtures.ts';
 
 function notConPremise(args: Array<Term>): SystemRelationRulePremise {
   return { relation: 'prim_not_con', args };
@@ -34,42 +25,15 @@ function notZeroRelation(premises: Array<SystemRelationRulePremise>): SystemRela
     tex_parts: [],
     fixity: 'none',
     arguments: [{ from: 'value', id: 'item', tex: 'v' }],
-    rules: [
-      {
-        rule: { id: 'not_zero_rule', tex: 'NotZero' },
-        variables: { item: 'v' },
-        literals: {},
-        patterns: { item: ref('item') },
-        premises,
-      },
-    ],
+    rules: [makeRule({ rule: { id: 'not_zero_rule', tex: 'NotZero' }, premises })],
   };
 }
 
-function makeSystem(premises: Array<SystemRelationRulePremise>): System {
-  return {
-    description: 'A minimal system for prim_not_con validation tests',
-    syntax: {
-      value: {
-        description: 'Values',
-        suggestions: ['v'],
-        grammar: [
-          { id: 'zero', description: 'Zero', tex_parts: ['0'], fixity: 'none', arguments: [] },
-          {
-            id: 'succ',
-            description: 'Successor',
-            tex_parts: ['S'],
-            fixity: 'prefix',
-            arguments: [{ from: 'value', id: 'value', tex: 'v' }],
-          },
-        ],
-      },
-    },
-    relations: { not_zero: notZeroRelation(premises) },
-  };
+function makeNotZeroSystem(premises: Array<SystemRelationRulePremise>): System {
+  return makeValueSystem({ not_zero: notZeroRelation(premises) });
 }
 
-function makeQuery(relation: string, args: Array<Term>): Query {
+function makeNotZeroQuery(relation: string, args: Array<Term>): Query {
   return {
     relation,
     args,
@@ -79,134 +43,130 @@ function makeQuery(relation: string, args: Array<Term>): Query {
   };
 }
 
-function makeQueryResult(constraint: QueryResultSolutionConstraintsNotCon): QueryResult {
+function makeNotZeroQueryResult(constraint: QueryResultSolutionConstraintsNotCon): QueryResult {
   return {
     count: 1,
-    solutions: [{ variables: {}, constraints: { neq: [], not_con: [constraint] } }],
+    solutions: [{ variables: {}, constraints: { ...emptyConstraints(), not_con: [constraint] } }],
   };
 }
 
 describe('prim_not_con premise arguments', () => {
-  it('validates a valid System with a prim_not_con premise', () => {
-    expect(makeSystem([tagPremise(zero)])).toBeAValidSystem();
+  it('should validate a system with a prim_not_con premise', () => {
+    expect(makeNotZeroSystem([tagPremise(zeroTerm)])).toBeAValidSystem();
   });
 
-  it('rejects a premise with one argument', () => {
-    const invalid = makeSystem([notConPremise([zero])]);
+  it('should reject a premise with one argument', () => {
+    const invalid = makeNotZeroSystem([notConPremise([zeroTerm])]);
 
     expect(invalid).toBeASystemReturningValidationErrors({ code: 'CAC-M' });
   });
 
-  it('rejects a premise with three arguments', () => {
-    const invalid = makeSystem([notConPremise([zero, ref('item'), zero])]);
+  it('should reject a premise with three arguments', () => {
+    const invalid = makeNotZeroSystem([notConPremise([zeroTerm, ref('item'), zeroTerm])]);
 
     expect(invalid).toBeASystemReturningValidationErrors({ code: 'CAC-E' });
   });
 });
 
 describe('prim_not_con premise tags', () => {
-  it('rejects a tag that is a ref', () => {
-    const invalid = makeSystem([tagPremise(ref('item'))]);
+  it('should reject a tag that is a ref', () => {
+    const invalid = makeNotZeroSystem([tagPremise(ref('item'))]);
 
     expect(invalid).toBeASystemReturningValidationErrors({ code: 'CAC-T' });
   });
 
-  it('rejects a non-nullary constructor tag with arguments', () => {
-    const invalid = makeSystem([tagPremise(con('value', 'succ', [zero]))]);
+  it('should reject a non-nullary constructor tag with arguments', () => {
+    const invalid = makeNotZeroSystem([tagPremise(con('value', 'succ', [zeroTerm]))]);
 
     expect(invalid).toBeASystemReturningValidationErrors({ code: 'CAC-T' });
     expect(invalid).not.toBeASystemReturningValidationErrors({ code: 'CAC-M' });
   });
 
-  it('rejects a tag with an undefined syntax category', () => {
-    const invalid = makeSystem([tagPremise(con('missing', 'zero', []))]);
+  it('should reject a tag with an undefined syntax category', () => {
+    const invalid = makeNotZeroSystem([tagPremise(con('missing', 'zero'))]);
 
     expect(invalid).toBeASystemReturningValidationErrors({ code: 'ODS-S' });
   });
 
-  it('rejects a tag with an undefined constructor', () => {
-    const invalid = makeSystem([tagPremise(con('value', 'missing', []))]);
+  it('should reject a tag with an undefined constructor', () => {
+    const invalid = makeNotZeroSystem([tagPremise(con('value', 'missing'))]);
 
     expect(invalid).toBeASystemReturningValidationErrors({ code: 'ODS-C' });
   });
 
-  it('rejects a tag with an invalid identifier', () => {
-    const invalid = makeSystem([tagPremise(con('value', 'Bad Tag', []))]);
+  it('should reject a tag with an invalid identifier', () => {
+    const invalid = makeNotZeroSystem([tagPremise(con('value', 'Bad Tag'))]);
 
     expect(invalid).toBeASystemReturningValidationErrors({ code: 'VI-I' });
   });
 });
 
 describe('prim_not_con queries', () => {
-  it('accepts a top-level prim_not_con query without an undefined-relation error', () => {
-    const query = makeQuery('prim_not_con', [zero, ref('item')]);
+  const system = makeNotZeroSystem([tagPremise(zeroTerm)]);
 
-    expect(makeSystem([tagPremise(zero)])).toHaveAValidQuery(query);
+  it('should accept a top-level prim_not_con query without an undefined-relation error', () => {
+    const query = makeNotZeroQuery('prim_not_con', [zeroTerm, ref('item')]);
+
+    expect(system).toHaveAValidQuery(query);
   });
 
-  it('rejects a query with one argument', () => {
-    const query = makeQuery('prim_not_con', [zero]);
+  it('should reject a query with one argument', () => {
+    const query = makeNotZeroQuery('prim_not_con', [zeroTerm]);
 
-    expect(makeSystem([tagPremise(zero)])).toBeAQueryReturningValidationErrors(query, {
-      code: 'CAC-M',
-    });
+    expect(system).toBeAQueryReturningValidationErrors(query, { code: 'CAC-M' });
   });
 
-  it('rejects a query with three arguments', () => {
-    const query = makeQuery('prim_not_con', [zero, ref('item'), zero]);
+  it('should reject a query with three arguments', () => {
+    const query = makeNotZeroQuery('prim_not_con', [zeroTerm, ref('item'), zeroTerm]);
 
-    expect(makeSystem([tagPremise(zero)])).toBeAQueryReturningValidationErrors(query, {
-      code: 'CAC-E',
-    });
+    expect(system).toBeAQueryReturningValidationErrors(query, { code: 'CAC-E' });
   });
 
-  it('rejects a ref tag in a query', () => {
-    const query = makeQuery('prim_not_con', [ref('item'), ref('item')]);
+  it('should reject a ref tag in a query', () => {
+    const query = makeNotZeroQuery('prim_not_con', [ref('item'), ref('item')]);
 
-    expect(makeSystem([tagPremise(zero)])).toBeAQueryReturningValidationErrors(query, {
-      code: 'CAC-T',
-    });
+    expect(system).toBeAQueryReturningValidationErrors(query, { code: 'CAC-T' });
   });
 });
 
 describe('reserved prim_not_con relation name', () => {
-  it('rejects a System relation named prim_not_con', () => {
-    const reserved = makeSystem([]);
+  it('should reject a system relation named prim_not_con', () => {
+    const reserved = makeNotZeroSystem([]);
     reserved.relations.prim_not_con = notZeroRelation([]);
 
     expect(reserved).toBeASystemReturningValidationErrors({ code: 'ODR-R' });
   });
 });
 
-describe('prim_not_con constraints in QueryResults', () => {
-  it('accepts a valid constraint term', () => {
-    const queryResult = makeQueryResult({
+describe('prim_not_con constraints in query results', () => {
+  it('should accept a valid constraint term', () => {
+    const queryResult = makeNotZeroQueryResult({
       from: 'value',
       tag: 'zero',
       term: { is: 'con', from: 'value', tag: 'succ', args: [] },
     });
 
-    expect(makeSystem([])).toHaveAValidQueryResult(queryResult);
+    expect(makeNotZeroSystem([])).toHaveAValidQueryResult(queryResult);
   });
 
-  it('reports an invalid constraint term at the term location', () => {
-    const queryResult = makeQueryResult({
+  it('should report an invalid constraint term at the term location', () => {
+    const queryResult = makeNotZeroQueryResult({
       from: 'value',
       tag: 'zero',
       term: { is: 'lit', id: 'Bad Id' },
     });
 
-    expect(makeSystem([])).toBeAQueryResultReturningValidationErrors(queryResult, {
+    expect(makeNotZeroSystem([])).toBeAQueryResultReturningValidationErrors(queryResult, {
       code: 'VI-I',
-      relatedLocations: expect.arrayContaining([
-        expect.objectContaining({
+      relatedLocations: [
+        {
           label: 'In',
           location: {
             is: 'path',
             path: ['query-result', 0, 'constraints', 'not_con', 0, 'term'],
           },
-        }),
-      ]),
+        },
+      ],
     });
   });
 });

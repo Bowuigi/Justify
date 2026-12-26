@@ -1,14 +1,43 @@
+function sort_keys(map, out,    n, i, j, key, tmp) {
+  n = 0
+  for (key in map) {
+    out[++n] = key
+  }
+  for (i = 2; i <= n; i++) {
+    tmp = out[i]
+    j = i - 1
+    while (j >= 1 && out[j] > tmp) {
+      out[j + 1] = out[j]
+      j--
+    }
+    out[j + 1] = tmp
+  }
+  return n
+}
+
 BEGIN {
   FS = "[ :]+"
 }
 
 /export const managedError/ {
-  fnameMap[FILENAME] = gensub(/'/, "", "g", $5)
+  alias = $5
+  gsub(/'/, "", alias)
+  fnameMap[FILENAME] = alias
 }
 
 /^export function on/ {
-  fun = gensub(/\(.*/, "", "1", $3)
-  on[fun][fnameMap[FILENAME]] = 1
+  fun = $3
+  sub(/\(.*/, "", fun)
+  alias = fnameMap[FILENAME]
+  handlers[fun] = 1
+  if (!((fun, alias) in callMap)) {
+    callMap[fun, alias] = 1
+    if (fun in calls) {
+      calls[fun] = calls[fun] " " alias
+    } else {
+      calls[fun] = alias
+    }
+  }
   if (!(fun in signatureMap)) {
     currentHandler = fun
     signatureMap[currentHandler] = $0
@@ -32,32 +61,44 @@ BEGIN {
 }
 
 END {
+  nFiles = sort_keys(fnameMap, fnames)
+  nFuns = sort_keys(handlers, funs)
+
   print "import type * as T from \"@justify/core\""
   print "import type * as C from \"../module-common.ts\""
 
-  for (fname in fnameMap) {
+  for (i = 1; i <= nFiles; i++) {
+    fname = fnames[i]
     printf "import * as %s from \"%s\"\n", fnameMap[fname], fname
   }
 
   printf "\nexport type PushedError ="
-  for (fname in fnameMap) {
-    printf " | %s.PushedError", fnameMap[fname]
+  for (i = 1; i <= nFiles; i++) {
+    printf " | %s.PushedError", fnameMap[fnames[i]]
   }
   print ";"
 
-  for (fun in on) {
+  for (i = 1; i <= nFuns; i++) {
+    fun = funs[i]
     print ""
     print signatureMap[fun]
-    for (fname in on[fun]) {
-      printf "  %s.%s(%s);\n", fname, fun, args[fun]
+    nAliases = split(calls[fun], rawAliases, " ")
+    delete aliasMap
+    for (j = 1; j <= nAliases; j++) {
+      aliasMap[rawAliases[j]] = 1
+    }
+    nSorted = sort_keys(aliasMap, aliases)
+    for (j = 1; j <= nSorted; j++) {
+      printf "  %s.%s(%s);\n", aliases[j], fun, args[fun]
     }
     print "}"
   }
 
   print "\nexport function formatError(err: PushedError): C.ModuleErrorInfo {"
   print "  switch (err.moduleId) {"
-  for (fname in fnameMap) {
-    printf "    case \"%s\": return %s.formatError(err);\n", fnameMap[fname], fnameMap[fname]
+  for (i = 1; i <= nFiles; i++) {
+    alias = fnameMap[fnames[i]]
+    printf "    case \"%s\": return %s.formatError(err);\n", alias, alias
   }
   print "  }"
   print "}"

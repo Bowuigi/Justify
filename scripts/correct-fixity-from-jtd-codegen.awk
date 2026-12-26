@@ -13,13 +13,19 @@ BEGIN {
 
 /enum/ {
   on_enum = 1
-  print gensub(/^export enum ([^ ]+) \{$/, "export type \\1 =", 1, $0)
+  line = $0
+  sub(/^export enum /, "export type ", line)
+  sub(/ \{$/, " =", line)
+  print line
   handled = 1
 }
 
 /^  / {
   if (on_enum) {
-    print "| " gensub(/^  [^ ]+ = ([^ ]+),$/, "\\1", 1, $0)
+    line = $0
+    sub(/^  [^ ]+ = /, "", line)
+    sub(/,$/, "", line)
+    print "| " line
     handled = 1
   }
 }

@@ -1,7 +1,7 @@
 import type { Diagnostic } from '@justify/core';
 import { type Model, useModel } from '@preact/signals';
 import { render, renderHook, screen } from '@testing-library/preact';
-import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import baseSystem from '../base-system.jtf.md?raw';
 import { DiagnosticCard } from '../components/diagnostic-card.tsx';
@@ -15,14 +15,6 @@ function create(initial: string = baseSystem): Model<LiveSystemModel> {
   const { result } = renderHook(() => useModel(() => new LiveSystemModelClass(initial)));
   return result.current;
 }
-
-function advance(ms: number): void {
-  vi.advanceTimersByTime(ms);
-}
-
-beforeEach(() => {
-  vi.useFakeTimers();
-});
 
 function validatorDiagnostic(): Diagnostic {
   return {
@@ -49,22 +41,25 @@ function markdownDslDiagnostic(): Diagnostic {
 }
 
 describe('RichText', () => {
-  it('shows plain string parts without extra styling', () => {
+  it('should show plain string parts without extra styling', () => {
     const { container } = render(<RichText richText={['plain text']} />);
+
     const span = container.querySelector('span span')!;
     expect(span.textContent).toBe('plain text');
     expect(span.classList.contains('font-bold')).toBe(false);
   });
 
-  it('shows correct parts with bold success styling', () => {
+  it('should show correct parts with bold success styling', () => {
     render(<RichText richText={[{ style: 'correct', text: 'good' }]} />);
+
     const span = screen.getByText('good');
     expect(span.classList.contains('font-bold')).toBe(true);
     expect(span.classList.contains('text-success')).toBe(true);
   });
 
-  it('shows error parts with bold error styling', () => {
+  it('should show error parts with bold error styling', () => {
     render(<RichText richText={[{ style: 'error', text: 'bad' }]} />);
+
     const span = screen.getByText('bad');
     expect(span.classList.contains('font-bold')).toBe(true);
     expect(span.classList.contains('text-error')).toBe(true);
@@ -72,26 +67,27 @@ describe('RichText', () => {
 });
 
 describe('LocationPath', () => {
-  it('shows every segment in order', () => {
-    const { container } = render(<LocationPath path={['relations', 0, 'name']} />);
-    const items = container.querySelectorAll('li');
+  it('should show every segment in order', () => {
+    render(<LocationPath path={['relations', 0, 'name']} />);
+
+    const items = screen.getAllByRole('listitem');
     expect(items).toHaveLength(3);
     expect(items[0]!.textContent).toBe('relations');
     expect(items[1]!.textContent).toBe('0');
     expect(items[2]!.textContent).toBe('name');
   });
 
-  it('has no link destination', () => {
+  it('should render without link destinations', () => {
     const { container } = render(<LocationPath path={['relations', 0]} />);
+
     expect(container.querySelector('a')).toBeNull();
     expect(container.querySelector('[href]')).toBeNull();
   });
 });
 
 describe('DiagnosticCard', () => {
-  it('shows its origin, message, hints, and related locations', () => {
-    const diagnostic = validatorDiagnostic();
-    render(<DiagnosticCard diagnostic={diagnostic} />);
+  it('should show its origin, message, hints, and related locations', () => {
+    render(<DiagnosticCard diagnostic={validatorDiagnostic()} />);
 
     expect(screen.getByText('Validator')).not.toBeNull();
     expect(screen.getByText('Invalid relation')).not.toBeNull();
@@ -102,49 +98,57 @@ describe('DiagnosticCard', () => {
     expect(screen.getByText('Conflicts with:')).not.toBeNull();
   });
 
-  it('omits the validator error code', () => {
+  it('should omit the validator error code', () => {
     render(<DiagnosticCard diagnostic={validatorDiagnostic()} />);
+
     expect(screen.queryByText('FAKE-CODE')).toBeNull();
   });
 
-  it('uses the visual breadcrumb for a path location', () => {
+  it('should use the visual breadcrumb for a path location', () => {
     render(<DiagnosticCard diagnostic={validatorDiagnostic()} />);
-    const breadcrumb = screen.getByText('relations');
-    expect(breadcrumb.closest('.breadcrumbs')).not.toBeNull();
+
+    expect(screen.getByText('relations').closest('.breadcrumbs')).not.toBeNull();
   });
 
-  it('shows both line numbers for a line-span location', () => {
+  it('should format a line-span location with both line numbers', () => {
     render(<DiagnosticCard diagnostic={validatorDiagnostic()} />);
-    expect(screen.getByText('10')).not.toBeNull();
-    expect(screen.getByText('12')).not.toBeNull();
+
+    expect(screen.getByRole('alert').textContent).toContain('Lines 10 - 12');
   });
 
-  it('shows the Markdown DSL origin label', () => {
+  it('should show the Markdown DSL origin label and omit empty sections', () => {
     render(<DiagnosticCard diagnostic={markdownDslDiagnostic()} />);
+
     expect(screen.getByText('Markdown DSL')).not.toBeNull();
+    expect(screen.getByRole('alert').children).toHaveLength(2);
   });
 });
 
 describe('ValidateTool', () => {
-  it('shows All good! for a valid state', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  it('should show All good! for a valid state', () => {
     const live = create();
+
     render(
       <LiveSystemProvider model={live}>
         <ValidateTool />
       </LiveSystemProvider>,
     );
+
     expect(screen.getByText('All good!')).not.toBeNull();
   });
 
-  it('shows one card for every diagnostic in an invalid state', () => {
+  it('should show one card for every diagnostic in an invalid state', () => {
     const live = create();
     live.editorBuffer.value = baseSystem.replace('add x y z', 'missing x y z');
-    advance(300);
+    vi.advanceTimersByTime(300);
 
     const state = live.state.value;
     expect(state.is).toBe('invalid');
     if (state.is !== 'invalid') return;
-    expect(state.diagnostics.length).toBeGreaterThan(0);
 
     render(
       <LiveSystemProvider model={live}>
@@ -152,8 +156,6 @@ describe('ValidateTool', () => {
       </LiveSystemProvider>,
     );
 
-    const cards = screen.getAllByRole('alert');
-    expect(cards).toHaveLength(state.diagnostics.length);
-    expect(cards.length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('alert')).toHaveLength(state.diagnostics.length);
   });
 });

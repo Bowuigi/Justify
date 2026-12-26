@@ -1,7 +1,7 @@
 import { type Model, useModel } from '@preact/signals';
 import { act, render, renderHook, screen } from '@testing-library/preact';
 import type { JSX } from 'preact/jsx-runtime';
-import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import baseSystem from '../base-system.jtf.md?raw';
 import { PreviewTool } from '../components/preview-tool.tsx';
@@ -108,51 +108,38 @@ function mount(source: string): { live: Model<LiveSystemModel>; container: Eleme
   return { live, container };
 }
 
-beforeEach(() => {
-  vi.useFakeTimers();
-});
+describe('PreviewTool base system and relations', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
 
-describe('PreviewTool base system', () => {
-  it('renders headings', () => {
-    mount(baseSystem);
+  it('should render section headings and base KaTeX without errors', () => {
+    const { container } = mount(baseSystem);
 
     expect(screen.getByRole('heading', { level: 2, name: 'Description' })).not.toBeNull();
     expect(screen.getByRole('heading', { level: 2, name: 'Grammar' })).not.toBeNull();
     expect(screen.getByRole('heading', { level: 2, name: 'Relations' })).not.toBeNull();
     expect(screen.getByRole('heading', { level: 3, name: 'Add' })).not.toBeNull();
-  });
-
-  it('renders four .katex elements and no errors for the base system', () => {
-    const { container } = mount(baseSystem);
-
     expect(container.querySelectorAll('.katex')).toHaveLength(4);
     expect(container.querySelector('.katex-error')).toBeNull();
   });
 
-  it('gives every rules container the preview-rules class', () => {
+  it('should mark each rules container with the preview-rules class', () => {
     mount(baseSystem);
 
-    const rules = screen.getByTestId('rules-add');
-    expect(rules.classList.contains('preview-rules')).toBe(true);
+    expect(screen.getByTestId('rules-add').classList.contains('preview-rules')).toBe(true);
   });
-});
 
-describe('PreviewTool relations', () => {
-  it('renders relation sections in System insertion order', () => {
+  it('should render relation sections in insertion order with humanized titles', () => {
     mount(multiRelationSystem);
 
     const ids = screen.getAllByTestId(/^relation-/).map(element => element.dataset.testid!);
     expect(ids).toEqual(['relation-add', 'relation-test_ing']);
-  });
-
-  it('renders humanized relation titles', () => {
-    mount(multiRelationSystem);
-
     expect(screen.getByRole('heading', { level: 3, name: 'Add' })).not.toBeNull();
     expect(screen.getByRole('heading', { level: 3, name: 'Test Ing' })).not.toBeNull();
   });
 
-  it('renders a zero-rule relation header and No rules defined', () => {
+  it('should render a zero-rule relation header and No rules defined', () => {
     mount(zeroRuleMarkdown);
 
     expect(screen.getByRole('heading', { level: 3, name: 'Test Ing' })).not.toBeNull();
@@ -161,42 +148,30 @@ describe('PreviewTool relations', () => {
   });
 });
 
-describe('PreviewTool resilience', () => {
-  it('shows a .katex-error only in the bad expression', () => {
+describe('PreviewTool resilience and updates', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  it('should isolate KaTeX errors to the invalid expression', () => {
     const { container } = mount(badExpressionMarkdown);
 
     expect(container.querySelectorAll('.katex-error')).toHaveLength(1);
-  });
-
-  it('still renders Grammar and all relation sections beside a bad expression', () => {
-    mount(badExpressionMarkdown);
-
     expect(screen.getByRole('heading', { level: 2, name: 'Grammar' })).not.toBeNull();
-    expect(screen.getByTestId('relation-test_ing')).not.toBeNull();
     expect(screen.getByRole('heading', { level: 3, name: 'Test Ing' })).not.toBeNull();
   });
 
-  it('renders Description, Grammar and Relations when there are no relations', () => {
+  it('should render empty relations section when the system has no relations', () => {
     mount(noRelationsMarkdown);
 
     expect(screen.getByRole('heading', { level: 2, name: 'Description' })).not.toBeNull();
     expect(screen.getByRole('heading', { level: 2, name: 'Grammar' })).not.toBeNull();
     expect(screen.getByRole('heading', { level: 2, name: 'Relations' })).not.toBeNull();
-  });
-
-  it('renders zero relations when there are no relations', () => {
-    mount(noRelationsMarkdown);
-
     expect(screen.queryAllByTestId(/^relation-/)).toHaveLength(0);
   });
-});
 
-describe('PreviewTool staleness', () => {
-  it('shows the Stale badge and keeps previous content after an editor change', async () => {
+  it('should show the Stale badge and keep previous content after an editor change', async () => {
     const { live } = mount(baseSystem);
-
-    expect(screen.getByRole('heading', { level: 3, name: 'Add' })).not.toBeNull();
-    expect(screen.queryByText('Stale')).toBeNull();
 
     await act(() => {
       live.editorBuffer.value = baseSystem.replace('add x y z', 'changed');
@@ -204,5 +179,16 @@ describe('PreviewTool staleness', () => {
 
     expect(screen.getByText('Stale')).not.toBeNull();
     expect(screen.getByRole('heading', { level: 3, name: 'Add' })).not.toBeNull();
+  });
+
+  it('should update rendered sections when a new verified system arrives', async () => {
+    const { live } = mount(baseSystem);
+
+    await act(() => {
+      live.editorBuffer.value = multiRelationSystem;
+      vi.advanceTimersByTime(300);
+    });
+
+    expect(screen.getByRole('heading', { level: 3, name: 'Test Ing' })).not.toBeNull();
   });
 });

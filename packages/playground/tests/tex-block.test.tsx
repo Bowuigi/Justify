@@ -19,13 +19,18 @@ function TestTexBlock({ expression }: { expression: string }): JSX.Element {
 }
 
 describe('TexBlock', () => {
-  it('renders a .katex element', () => {
+  it('should render a display-mode KaTeX element without errors', () => {
     const { container } = render(<TestTexBlock expression={String.raw`\jrrsAdd`} />);
-    expect(container.querySelector('.katex')).not.toBeNull();
+
+    expect(container.querySelector('.katex-display')).not.toBeNull();
+    expect(container.querySelector('.katex-error')).toBeNull();
   });
 
-  it('renders no .katex-error element', () => {
-    const { container } = render(<TestTexBlock expression={String.raw`\jrrsAdd`} />);
-    expect(container.querySelector('.katex-error')).toBeNull();
+  it('should disallow untrusted KaTeX commands', () => {
+    const { container } = render(
+      <TestTexBlock expression={String.raw`\href{https://example.com}{link}`} />,
+    );
+
+    expect(container.querySelector('a')).toBeNull();
   });
 });

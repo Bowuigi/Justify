@@ -33,6 +33,18 @@ const IS_ZERO_QUERY = JSON.stringify({
   args: [{ is: 'ref', to: 'n' }],
 });
 
+const ADD_QUERY = JSON.stringify({
+  variables: { x: 'x', y: 'y', z: 'z' },
+  literals: {},
+  max_results: 1,
+  relation: 'add',
+  args: [
+    { is: 'ref', to: 'x' },
+    { is: 'ref', to: 'y' },
+    { is: 'ref', to: 'z' },
+  ],
+});
+
 async function replaceEditorText(page: Page, text: string): Promise<void> {
   const editor = page.locator('code.language-markdown[contenteditable]');
   await editor.click();
@@ -44,16 +56,13 @@ async function replaceEditorText(page: Page, text: string): Promise<void> {
 test('edit, validate error, fix, preview, query, and persist', async ({ page }) => {
   await page.goto('/');
 
-  // Initial load shows the base system with Add rendered in KaTeX.
   const preview = page.getByTestId('preview-tool');
   await expect(preview.getByTestId('relation-add')).toBeVisible();
   await expect(preview.locator('.katex-error')).toHaveCount(0);
 
-  // Switch to 2x2 grid so Edit, Preview, Validate, and Try are visible together.
-  await page.locator('select').first().selectOption('grid');
+  await page.getByRole('combobox').first().selectOption('grid');
   await expect(page.getByText('All good!')).toBeVisible();
 
-  // Add a relation with an undefined premise to trigger a validator error.
   await replaceEditorText(page, `${BASE_SYSTEM}\n${INVALID_IS_ZERO}`);
 
   const alert = page.getByRole('alert');
@@ -63,7 +72,6 @@ test('edit, validate error, fix, preview, query, and persist', async ({ page }) 
   await expect(alert).toContainText('Expected relations: add or is_zero');
   await expect(page.getByText('Stale').first()).toBeVisible();
 
-  // Fix the relation and verify diagnostics clear and Preview renders the new relation.
   await replaceEditorText(page, `${BASE_SYSTEM}\n${VALID_IS_ZERO}`);
 
   await expect(page.getByText('All good!')).toBeVisible();
@@ -75,9 +83,7 @@ test('edit, validate error, fix, preview, query, and persist', async ({ page }) 
   await expect(preview.getByTestId('rules-is_zero')).toBeVisible();
   await expect(preview.locator('.katex-error')).toHaveCount(0);
 
-  // Run a simple pasted JSON query against the newly added relation.
-  const queryInput = page.locator('textarea');
-  await queryInput.fill(IS_ZERO_QUERY);
+  await page.getByRole('textbox').fill(IS_ZERO_QUERY);
 
   const solution = page.getByTestId('try-solution');
   await expect(solution).toBeVisible();
@@ -86,7 +92,65 @@ test('edit, validate error, fix, preview, query, and persist', async ({ page }) 
   await expect(solution.getByRole('heading', { name: 'Derivation' })).toBeVisible();
   await expect(solution.locator('.katex-error')).toHaveCount(0);
 
-  // Reloading persists the valid edited system via localStorage.
   await page.reload();
   await expect(page.getByTestId('relation-is_zero')).toBeVisible();
+});
+
+test('theme picker switches theme and persists across reload', async ({ page }) => {
+  await page.goto('/');
+
+  await page.getByRole('button', { name: 'Theme' }).click();
+  await page.getByRole('radio', { name: 'Dracula' }).check();
+  await expect(page.getByRole('radio', { name: 'Dracula' })).toBeChecked();
+
+  await page.reload();
+
+  await page.getByRole('button', { name: 'Theme' }).click();
+  await expect(page.getByRole('radio', { name: 'Dracula' })).toBeChecked();
+});
+
+test('layout and tool pickers enforce exclusivity and support the none tool', async ({ page }) => {
+  await page.goto('/');
+
+  const layoutPicker = page.getByRole('combobox').nth(0);
+  const leftTool = page.getByRole('combobox').nth(1);
+  const rightTool = page.getByRole('combobox').nth(2);
+
+  await expect(leftTool.locator('option[value="preview"]')).toBeDisabled();
+  await expect(rightTool.locator('option[value="edit"]')).toBeDisabled();
+
+  await rightTool.selectOption('none');
+  await expect(page.getByText('No tool selected')).toBeVisible();
+  await expect(leftTool.locator('option[value="preview"]')).toBeEnabled();
+  await expect(leftTool.locator('option[value="none"]')).toBeDisabled();
+
+  await layoutPicker.selectOption('mainStack');
+  await expect(page.getByRole('combobox')).toHaveCount(4);
+  await expect(page.getByTestId('preview-tool')).toBeVisible();
+  await expect(page.getByRole('textbox')).toBeVisible();
+});
+
+test('try tool preserves previous result across invalid input and resets on clear', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.getByRole('combobox').first().selectOption('mainStack');
+
+  const queryInput = page.getByRole('textbox');
+  const clearButton = page.getByRole('button', { name: 'Clear' });
+  await expect(clearButton).toBeDisabled();
+
+  await queryInput.fill(ADD_QUERY);
+  await expect(page.getByTestId('try-solution')).toBeVisible();
+  await expect(clearButton).toBeEnabled();
+
+  await queryInput.fill('{ bad json');
+  await expect(page.getByRole('alert')).toContainText('JSON parsing');
+  await expect(page.getByText('Previous result')).toBeVisible();
+  await expect(page.getByTestId('try-solution')).toBeVisible();
+
+  await clearButton.click();
+  await expect(queryInput).toHaveValue('');
+  await expect(clearButton).toBeDisabled();
+  await expect(page.getByText('Enter a Query to get started.')).toBeVisible();
 });

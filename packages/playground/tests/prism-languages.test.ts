@@ -13,7 +13,7 @@ import '../lib/prism-languages.ts';
 import { describe, it, expect } from 'vitest';
 
 describe('Prism jtf-syntax language', () => {
-  it('uses YAML grammar and returns key/value tokens', () => {
+  it('should use YAML grammar and return key/value tokens', () => {
     const yamlSample = `desc: Natural number
 suggest: [n, m, k]
 grammar:
@@ -35,7 +35,7 @@ grammar:
 });
 
 describe('Prism jtf-relation language', () => {
-  it('uses YAML grammar and returns key/value tokens', () => {
+  it('should use YAML grammar and return key/value tokens', () => {
     const yamlSample = `desc: "Natural number $n$ plus $m$ is syntactically equal to $k"
 is: n + m = k
 where:
@@ -56,7 +56,7 @@ where:
 });
 
 describe('Prism jtf-rule language', () => {
-  it('highlights inference rule divider', () => {
+  it('should highlight inference rule divider', () => {
     const ruleSample = `----------------------- [Ind] ind`;
 
     const highlighted = Prism.highlight(ruleSample, Prism.languages['jtf-rule']!, 'jtf-rule');
@@ -67,7 +67,7 @@ describe('Prism jtf-rule language', () => {
     expect(highlighted).toContain('token comment');
   });
 
-  it('highlights identifier maps', () => {
+  it('should highlight identifier maps', () => {
     const ruleSample = `? x, y as y, z
 % a, b`;
 
@@ -79,7 +79,7 @@ describe('Prism jtf-rule language', () => {
     expect(highlighted).toContain('token keyword');
   });
 
-  it('highlights relation calls and constructors', () => {
+  it('should highlight relation calls and constructors', () => {
     const ruleSample = `add x y z
 add x (succ y) (succ z)`;
 
@@ -93,7 +93,7 @@ add x (succ y) (succ z)`;
 });
 
 describe('Prism Markdown with jtf-rule fenced blocks', () => {
-  it('highlights fenced jtf-rule blocks with jtf-rule grammar', () => {
+  it('should highlight fenced jtf-rule blocks with jtf-rule grammar', () => {
     const markdownSample = `# Test
 
 \`\`\`jtf-rule

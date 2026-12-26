@@ -1,3 +1,4 @@
+import { fc, it as fcIt } from '@fast-check/vitest';
 import type { DerivationTerm, Query, QueryResultSolution, System } from '@justify/core';
 import type * as Inferencer from '@justify/inferencer';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -60,7 +61,6 @@ const validQuery: Query = {
 };
 
 const validQueryText = JSON.stringify(validQuery);
-
 const zeroTerm: DerivationTerm = { is: 'con', from: 'number', tag: 'zero', args: [] };
 const emptyConstraints: QueryResultSolution['constraints'] = { neq: [], not_con: [] };
 
@@ -81,63 +81,115 @@ describe('tryQuery empty and invalid', () => {
     performed.performQuery.mockReset();
   });
 
-  it('returns empty for a blank query without calling the inferencer', () => {
+  it('should return empty for a blank query without calling the inferencer', () => {
     const outcome = tryQuery('', system);
+
     expect(outcome.status).toBe('empty');
     expect(performed.performQuery).not.toHaveBeenCalled();
   });
 
-  it('returns invalid for malformed JSON without calling the inferencer', () => {
-    const outcome = tryQuery('{ not json', system);
-    expect(outcome.status).toBe('invalid');
-    if (outcome.status !== 'invalid') return;
-    expect(outcome.diagnostics.length).toBeGreaterThan(0);
-    expect(performed.performQuery).not.toHaveBeenCalled();
-  });
+  it('should return empty for whitespace-only queries without calling the inferencer', () => {
+    const outcome = tryQuery('   \n\t  ', system);
 
-  it('returns invalid for a semantically invalid query without calling the inferencer', () => {
-    const bad = { ...validQuery, relation: 'no_such_relation' };
-    const outcome = tryQuery(JSON.stringify(bad), system);
-    expect(outcome.status).toBe('invalid');
-    if (outcome.status !== 'invalid') return;
-    expect(outcome.diagnostics.length).toBeGreaterThan(0);
+    expect(outcome.status).toBe('empty');
     expect(performed.performQuery).not.toHaveBeenCalled();
   });
 });
 
-describe('tryQuery performs', () => {
+describe('tryQuery invalid', () => {
   beforeEach(() => {
     performed.performQuery.mockReset();
   });
 
-  it('calls performQuery with the parsed query and system', () => {
+  it('should return invalid for malformed JSON without calling the inferencer', () => {
+    const outcome = tryQuery('{ not json', system);
+
+    expect(outcome.status).toBe('invalid');
+    if (outcome.status !== 'invalid') return;
+    expect(outcome.diagnostics.length).toBeGreaterThan(0);
+    expect(performed.performQuery).not.toHaveBeenCalled();
+  });
+
+  it('should return invalid for a semantically invalid query without calling the inferencer', () => {
+    const bad = { ...validQuery, relation: 'no_such_relation' };
+
+    const outcome = tryQuery(JSON.stringify(bad), system);
+
+    expect(outcome.status).toBe('invalid');
+    if (outcome.status !== 'invalid') return;
+    expect(outcome.diagnostics.length).toBeGreaterThan(0);
+    expect(performed.performQuery).not.toHaveBeenCalled();
+  });
+
+  fcIt.prop([fc.string({ unit: fc.constantFrom(' ', '\t', '\n', '\r') })])(
+    'should return empty for any whitespace-only query string',
+    whitespace => {
+      performed.performQuery.mockReset();
+
+      const outcome = tryQuery(whitespace, system);
+
+      expect(outcome.status).toBe('empty');
+      expect(performed.performQuery).not.toHaveBeenCalled();
+    },
+  );
+});
+
+describe('tryQuery execution and bindings', () => {
+  beforeEach(() => {
+    performed.performQuery.mockReset();
+  });
+
+  it('should call performQuery with the parsed query and system', () => {
     performed.performQuery.mockReturnValue([]);
+
     tryQuery(validQueryText, system);
+
     expect(performed.performQuery).toHaveBeenCalledTimes(1);
     expect(performed.performQuery).toHaveBeenCalledWith(system, validQuery);
   });
 
-  it('returns success with solutions converted to bindings and derivation TeX', () => {
+  it('should return success with solutions converted to bindings and derivation TeX', () => {
     performed.performQuery.mockReturnValue([solutionWith(zeroTerm)]);
+
     const outcome = tryQuery(validQueryText, system);
+
     expect(outcome.status).toBe('success');
     if (outcome.status !== 'success') return;
-    expect(outcome.solutions).toHaveLength(1);
     expect(outcome.solutions[0]!.bindings).toEqual([
       { id: 'p', texId: 'p', texValue: String.raw`\jgNumberZero{}` },
     ]);
     expect(outcome.solutions[0]!.derivationTeX).toBeNull();
-    expect(outcome.solutions[0]!.constraints).toEqual([]);
-    expect(outcome.solutions[0]!.unboundVariables).toEqual([]);
+  });
+});
+
+describe('tryQuery binding formatting and order', () => {
+  beforeEach(() => {
+    performed.performQuery.mockReset();
   });
 
-  it('keeps solutions in inferencer order', () => {
+  it('should preserve the query variable TeX name in bindings', () => {
+    const styledQuery: Query = {
+      ...validQuery,
+      variables: { p: String.raw`\mathbf{p}`, q: 'q', k: 'k' },
+    };
+    performed.performQuery.mockReturnValue([solutionWith(zeroTerm)]);
+
+    const outcome = tryQuery(JSON.stringify(styledQuery), system);
+
+    expect(outcome.status).toBe('success');
+    if (outcome.status !== 'success') return;
+    expect(outcome.solutions[0]!.bindings[0]!.texId).toBe(String.raw`\mathbf{p}`);
+  });
+
+  it('should keep solutions in inferencer order', () => {
     performed.performQuery.mockReturnValue([
       solutionWith(zeroTerm),
       solutionWith(zeroTerm),
       solutionWith(zeroTerm),
     ]);
+
     const outcome = tryQuery(validQueryText, system);
+
     expect(outcome.status).toBe('success');
     if (outcome.status !== 'success') return;
     expect(outcome.solutions).toHaveLength(3);
@@ -149,48 +201,7 @@ describe('tryQuery constraints', () => {
     performed.performQuery.mockReset();
   });
 
-  it('converts pending disequality constraints to TeX', () => {
-    const left: DerivationTerm = { is: 'var', id: 'p', counter: 0 };
-    const right: DerivationTerm = { is: 'var', id: 'q', counter: 0 };
-    performed.performQuery.mockReturnValue([
-      solutionWith(zeroTerm, {
-        neq: [{ a: left, b: right }],
-        not_con: [],
-      }),
-    ]);
-
-    const outcome = tryQuery(validQueryText, system);
-    expect(outcome.status).toBe('success');
-    if (outcome.status !== 'success') return;
-    expect(outcome.solutions[0]!.constraints).toEqual([
-      { kind: 'neq', left: String.raw`p^{0}`, right: String.raw`q^{0}` },
-    ]);
-  });
-
-  it('maps a pending not_con constraint to kind not_con with term TeX and from/tag constructor', () => {
-    const term: DerivationTerm = { is: 'var', id: 'p', counter: 0 };
-    performed.performQuery.mockReturnValue([
-      solutionWith(zeroTerm, {
-        neq: [],
-        not_con: [{ from: 'number', tag: 'zero', term }],
-      }),
-    ]);
-
-    const outcome = tryQuery(validQueryText, system);
-    expect(outcome.status).toBe('success');
-    if (outcome.status !== 'success') return;
-    expect(outcome.solutions[0]!.constraints).toEqual([
-      { kind: 'not_con', term: String.raw`p^{0}`, constructor: 'number/zero' },
-    ]);
-  });
-});
-
-describe('tryQuery mixed constraints', () => {
-  beforeEach(() => {
-    performed.performQuery.mockReset();
-  });
-
-  it('maps both neq and not_con constraints in a single solution', () => {
+  it('should map both neq and not_con constraints in a single solution', () => {
     const left: DerivationTerm = { is: 'var', id: 'p', counter: 0 };
     const right: DerivationTerm = { is: 'var', id: 'q', counter: 0 };
     performed.performQuery.mockReturnValue([
@@ -201,6 +212,7 @@ describe('tryQuery mixed constraints', () => {
     ]);
 
     const outcome = tryQuery(validQueryText, system);
+
     expect(outcome.status).toBe('success');
     if (outcome.status !== 'success') return;
     expect(outcome.solutions[0]!.constraints).toEqual([
@@ -215,75 +227,93 @@ describe('tryQuery unbound variables in constraints', () => {
     performed.performQuery.mockReset();
   });
 
-  it('reports query variables that remain unbound in pending constraints', () => {
-    const unbound: DerivationTerm = { is: 'var', id: 'p', counter: 0 };
-    const nested: DerivationTerm = {
+  it('should report unbound variables referenced on either side of a neq constraint', () => {
+    const unboundLeft: DerivationTerm = { is: 'var', id: 'p', counter: 0 };
+    const unboundRight: DerivationTerm = { is: 'var', id: 'q', counter: 0 };
+    const nestedRight: DerivationTerm = {
       is: 'con',
       from: 'number',
       tag: 'succ',
-      args: [unbound],
+      args: [unboundRight],
     };
     performed.performQuery.mockReturnValue([
-      {
-        variables: {},
-        constraints: { neq: [{ a: zeroTerm, b: nested }], not_con: [] },
-      },
+      { variables: {}, constraints: { neq: [{ a: unboundLeft, b: nestedRight }], not_con: [] } },
     ]);
 
     const outcome = tryQuery(validQueryText, system);
+
     expect(outcome.status).toBe('success');
     if (outcome.status !== 'success') return;
-    expect(outcome.solutions[0]!.unboundVariables).toEqual([{ id: 'p', texId: 'p' }]);
+    expect(outcome.solutions[0]!.unboundVariables).toEqual([
+      { id: 'p', texId: 'p' },
+      { id: 'q', texId: 'q' },
+    ]);
+  });
+});
+
+describe('tryQuery literal terms and not_con unbound variables', () => {
+  beforeEach(() => {
+    performed.performQuery.mockReset();
   });
 
-  it('reports query variables that only appear in pending not_con.term as unbound', () => {
-    const unbound: DerivationTerm = { is: 'var', id: 'p', counter: 0 };
+  it('should handle literal terms and not_con-only unbound variables in constraints', () => {
+    const litQuery: Query = { ...validQuery, literals: { n: 'n' } };
     const nested: DerivationTerm = {
       is: 'con',
       from: 'number',
       tag: 'succ',
-      args: [unbound],
+      args: [{ is: 'var', id: 'p', counter: 0 }],
     };
     performed.performQuery.mockReturnValue([
       {
         variables: {},
-        constraints: { neq: [], not_con: [{ from: 'number', tag: 'zero', term: nested }] },
+        constraints: {
+          neq: [{ a: { is: 'lit', id: 'n' }, b: zeroTerm }],
+          not_con: [{ from: 'number', tag: 'zero', term: nested }],
+        },
       },
     ]);
 
-    const outcome = tryQuery(validQueryText, system);
+    const outcome = tryQuery(JSON.stringify(litQuery), system);
+
     expect(outcome.status).toBe('success');
     if (outcome.status !== 'success') return;
     expect(outcome.solutions[0]!.unboundVariables).toEqual([{ id: 'p', texId: 'p' }]);
   });
 });
 
-describe('tryQuery fatal', () => {
+describe('tryQuery fatal errors', () => {
   beforeEach(() => {
     performed.performQuery.mockReset();
   });
 
-  it('returns fatal when performQuery returns a fatal string', () => {
+  it('should return fatal when performQuery returns a fatal string', () => {
     performed.performQuery.mockReturnValue('Fatal error on execution (Error): boom');
+
     const outcome = tryQuery(validQueryText, system);
+
     expect(outcome.status).toBe('fatal');
     if (outcome.status !== 'fatal') return;
     expect(outcome.message).toContain('boom');
   });
 
-  it('returns fatal when performQuery throws an Error', () => {
+  it('should return fatal when performQuery throws an Error', () => {
     performed.performQuery.mockImplementation(() => {
       throw new Error('kaboom');
     });
+
     const outcome = tryQuery(validQueryText, system);
+
     expect(outcome.status).toBe('fatal');
     if (outcome.status !== 'fatal') return;
     expect(outcome.message).toBe('kaboom');
   });
 
-  it('returns fatal when performQuery throws a non-error value', () => {
+  it('should return fatal when performQuery throws a non-error value', () => {
     performed.performQuery.mockImplementation(throwNonError);
+
     const outcome = tryQuery(validQueryText, system);
+
     expect(outcome.status).toBe('fatal');
     if (outcome.status !== 'fatal') return;
     expect(outcome.message).toBe('string error');

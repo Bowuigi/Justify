@@ -40,6 +40,16 @@ function markdownDslDiagnostic(): Diagnostic {
   };
 }
 
+function jsonParsingDiagnostic(): Diagnostic {
+  return {
+    source: '<query>',
+    origin: 'json-parsing',
+    message: ['Unexpected end of JSON input'],
+    hints: [],
+    relatedLocations: [],
+  };
+}
+
 describe('RichText', () => {
   it('should show plain string parts without extra styling', () => {
     const { container } = render(<RichText richText={['plain text']} />);
@@ -121,6 +131,12 @@ describe('DiagnosticCard', () => {
 
     expect(screen.getByText('Markdown DSL')).not.toBeNull();
     expect(screen.getByRole('alert').children).toHaveLength(2);
+  });
+
+  it('should show the JSON parsing origin label', () => {
+    render(<DiagnosticCard diagnostic={jsonParsingDiagnostic()} />);
+
+    expect(screen.getByText('JSON parsing')).not.toBeNull();
   });
 });
 

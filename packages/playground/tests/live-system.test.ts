@@ -96,10 +96,10 @@ describe('LiveSystemModelClass initialization', () => {
       caughtMessage = error instanceof Error ? error.message : String(error);
     }
 
-    expect(caughtMessage).toContain('The initial system must be valid.\n');
-    expect(caughtMessage).toContain('missing');
-    expect(caughtMessage).toContain('also_missing');
-    expect(caughtMessage.split('\n').length).toBeGreaterThanOrEqual(3);
+    const lines = caughtMessage.split('\n');
+    expect(lines[0]).toBe('The initial system must be valid.');
+    expect(lines[1]).toBe('Undefined relation in premise: missing');
+    expect(lines[2]).toBe('Undefined relation in premise: also_missing');
   });
 });
 
@@ -163,6 +163,7 @@ describe('LiveSystemModelClass diagnostics and preamble', () => {
     const state = live.state.value;
     expect(state.is).toBe('invalid');
     if (state.is !== 'invalid') return;
+    expect(state.diagnostics[0]!.source).toBe('<editor>');
     expect(state.diagnostics.every(diagnostic => diagnostic.origin === 'markdown-dsl')).toBe(true);
   });
 
@@ -175,6 +176,7 @@ describe('LiveSystemModelClass diagnostics and preamble', () => {
     const state = live.state.value;
     expect(state.is).toBe('invalid');
     if (state.is !== 'invalid') return;
+    expect(state.diagnostics[0]!.source).toBe('<editor>');
     expect(state.diagnostics.every(diagnostic => diagnostic.origin === 'validator')).toBe(true);
   });
 

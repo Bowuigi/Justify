@@ -97,6 +97,7 @@ describe('TryTool empty and clearing', () => {
   it('should clear the query and disable Clear when clicking Clear', () => {
     mount();
     typeQuery(validQueryText);
+    expect(clearButton().disabled).toBe(false);
 
     fireEvent.click(clearButton());
 
@@ -136,6 +137,7 @@ describe('TryTool validation and execution', () => {
     typeQuery('{ not json');
 
     expect(screen.getByText(/JSON parsing/i)).not.toBeNull();
+    expect(clearButton().disabled).toBe(false);
     expect(performed.performQuery).not.toHaveBeenCalled();
     expect(screen.queryByText('Previous result')).toBeNull();
   });
@@ -207,6 +209,7 @@ describe('TryTool solution rendering', () => {
     expect(text).toContain('x / ');
     expect(text).toContain(' = ');
     expect(text.indexOf('Bindings')).toBeLessThan(text.indexOf('Derivation'));
+    expect(screen.queryByText('Previous result')).toBeNull();
     expect(container.querySelector('.katex-error')).toBeNull();
   });
 
@@ -294,6 +297,8 @@ describe('TryTool outcomes and error retention', () => {
 
     expect(screen.queryAllByTestId('try-solution')).toHaveLength(0);
     expect(screen.getByText(/No solutions/i)).not.toBeNull();
+    expect(screen.queryByText('Previous result')).toBeNull();
+    expect(clearButton().disabled).toBe(false);
   });
 
   it('should keep the last successful result and show Previous result on invalid query', () => {

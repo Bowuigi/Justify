@@ -107,6 +107,7 @@ describe('tryQuery invalid', () => {
     expect(outcome.status).toBe('invalid');
     if (outcome.status !== 'invalid') return;
     expect(outcome.diagnostics.length).toBeGreaterThan(0);
+    expect(outcome.diagnostics[0]!.source).toBe('<query>');
     expect(performed.performQuery).not.toHaveBeenCalled();
   });
 
@@ -118,6 +119,7 @@ describe('tryQuery invalid', () => {
     expect(outcome.status).toBe('invalid');
     if (outcome.status !== 'invalid') return;
     expect(outcome.diagnostics.length).toBeGreaterThan(0);
+    expect(outcome.diagnostics[0]!.source).toBe('<query>');
     expect(performed.performQuery).not.toHaveBeenCalled();
   });
 

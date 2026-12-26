@@ -10,100 +10,155 @@ import 'prismjs/components/prism-markdown';
 // Import the playground module that registers the custom languages
 import '../lib/prism-languages.ts';
 
-import { describe, it, expect } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-describe('Prism jtf-syntax language', () => {
-  it('should use YAML grammar and return key/value tokens', () => {
-    const yamlSample = `desc: Natural number
-suggest: [n, m, k]
-grammar:
-  - name: zero
-    desc: Number zero
-    is: '0'
-  - name: succ
-    desc: Successor function
-    is: S n
-    where:
-      n: number`;
+function tokensOf(code: string): Array<Prism.Token | string> {
+  return Prism.tokenize(code, Prism.languages['jtf-rule']!);
+}
 
-    const highlighted = Prism.highlight(yamlSample, Prism.languages['jtf-syntax']!, 'jtf-syntax');
+function insideOf(token: Prism.Token | string): Array<Prism.Token | string> {
+  if (typeof token === 'string' || !Array.isArray(token.content)) {
+    throw new TypeError('Expected a Prism token with nested token content');
+  }
+  return token.content;
+}
 
-    expect(highlighted).toContain('token key');
-    expect(highlighted).toContain('token string');
-    expect(highlighted).toContain('token punctuation');
+function tokenPairs(items: Array<Prism.Token | string>): Array<[string, string]> {
+  return items
+    .filter((item): item is Prism.Token => typeof item !== 'string')
+    .map(token => [token.type, typeof token.content === 'string' ? token.content : '']);
+}
+
+describe('Prism YAML-backed JTF languages', () => {
+  it('should reuse the YAML grammar for jtf-syntax and jtf-relation', () => {
+    expect(Prism.languages['jtf-syntax']).toBe(Prism.languages.yaml);
+    expect(Prism.languages['jtf-relation']).toBe(Prism.languages.yaml);
   });
-});
 
-describe('Prism jtf-relation language', () => {
-  it('should use YAML grammar and return key/value tokens', () => {
-    const yamlSample = `desc: "Natural number $n$ plus $m$ is syntactically equal to $k"
-is: n + m = k
-where:
-  n: number
-  m: number
-  k: number`;
+  it('should tokenize jtf-syntax and jtf-relation as YAML', () => {
+    const syntax = 'desc: Natural number\nsuggest: [n, m]\ngrammar:\n  - name: zero';
+    const relation = 'desc: "$n$ plus $m$"\nis: n + m = k\nwhere:\n  n: number';
 
-    const highlighted = Prism.highlight(
-      yamlSample,
+    const syntaxHtml = Prism.highlight(syntax, Prism.languages['jtf-syntax']!, 'jtf-syntax');
+    const relationHtml = Prism.highlight(
+      relation,
       Prism.languages['jtf-relation']!,
       'jtf-relation',
     );
 
-    expect(highlighted).toContain('token key');
-    expect(highlighted).toContain('token string');
-    expect(highlighted).toContain('token punctuation');
+    expect(syntaxHtml).toContain('token key');
+    expect(relationHtml).toContain('token key');
   });
 });
 
-describe('Prism jtf-rule language', () => {
-  it('should highlight inference rule divider', () => {
-    const ruleSample = `----------------------- [Ind] ind`;
+describe('Prism jtf-rule divider-group', () => {
+  it('should tokenize a minimal valid divider line with exact inner tokens', () => {
+    const [token] = tokensOf('--- [A] r');
 
-    const highlighted = Prism.highlight(ruleSample, Prism.languages['jtf-rule']!, 'jtf-rule');
-
-    expect(highlighted).toContain('token divider-group');
-    expect(highlighted).toContain('token punctuation');
-    expect(highlighted).toContain('token important');
-    expect(highlighted).toContain('token comment');
+    expect(token).toBeInstanceOf(Prism.Token);
+    expect((token as Prism.Token).type).toBe('divider-group');
+    expect(tokenPairs(insideOf(token!))).toEqual([
+      ['punctuation', '---'],
+      ['important', '[A]'],
+      ['comment', 'r'],
+    ]);
   });
 
-  it('should highlight identifier maps', () => {
-    const ruleSample = `? x, y as y, z
-% a, b`;
+  it('should allow multiple dashes, whitespace, digits, and underscores in rule ids', () => {
+    const [token] = tokensOf('-----\t  [Ind Step]\trule_2a');
 
-    const highlighted = Prism.highlight(ruleSample, Prism.languages['jtf-rule']!, 'jtf-rule');
-
-    expect(highlighted).toContain('token identifier-map');
-    expect(highlighted).toContain('token builtin');
-    expect(highlighted).toContain('token punctuation');
-    expect(highlighted).toContain('token keyword');
+    expect(token).toBeInstanceOf(Prism.Token);
+    expect(tokenPairs(insideOf(token!))).toEqual([
+      ['punctuation', '-----'],
+      ['important', '[Ind Step]'],
+      ['comment', 'rule_2a'],
+    ]);
   });
 
-  it('should highlight relation calls and constructors', () => {
-    const ruleSample = `add x y z
-add x (succ y) (succ z)`;
+  it('should reject invalid divider lines', () => {
+    const invalidLines = [
+      '-- [A] r',
+      '--- [] r',
+      '--- [A]B] r',
+      '--- [A] Rule',
+      '--- [A] 1r',
+      '--- [A] r-2',
+      'prefix --- [A] r',
+      '--- [A] r trailing',
+    ];
 
-    const highlighted = Prism.highlight(ruleSample, Prism.languages['jtf-rule']!, 'jtf-rule');
-
-    expect(highlighted).toContain('token relation-call');
-    expect(highlighted).toContain('token function');
-    expect(highlighted).toContain('token operator');
-    expect(highlighted).toContain('token punctuation');
+    for (const line of invalidLines) {
+      const tokens = tokensOf(line);
+      expect(
+        tokens.some(item => item instanceof Prism.Token && item.type === 'divider-group'),
+      ).toBe(false);
+    }
   });
 });
 
-describe('Prism Markdown with jtf-rule fenced blocks', () => {
-  it('should highlight fenced jtf-rule blocks with jtf-rule grammar', () => {
-    const markdownSample = `# Test
+describe('Prism jtf-rule identifier-map', () => {
+  it('should tokenize query and parameter lines with exact inner tokens', () => {
+    const tokens = tokensOf('? x, ask as pass\n% a, b');
 
-\`\`\`jtf-rule
-? x
+    const maps = tokens.filter(
+      (item): item is Prism.Token => item instanceof Prism.Token && item.type === 'identifier-map',
+    );
+    expect(maps).toHaveLength(2);
+    expect(tokenPairs(insideOf(maps[0]!))).toEqual([
+      ['builtin', '?'],
+      ['punctuation', ','],
+      ['keyword', 'as'],
+    ]);
+    expect(tokenPairs(insideOf(maps[1]!))).toEqual([
+      ['builtin', '%'],
+      ['punctuation', ','],
+    ]);
+  });
 
--------------- [Base] base
-add x (zero) x
-\`\`\``;
+  it('should reject non-leading or spaceless identifier maps', () => {
+    const invalidLines = ['x ? y', '  % a', '?no_space', '%no_space'];
 
-    const highlighted = Prism.highlight(markdownSample, Prism.languages.markdown!, 'markdown');
+    for (const line of invalidLines) {
+      const tokens = tokensOf(line);
+      expect(
+        tokens.some(item => item instanceof Prism.Token && item.type === 'identifier-map'),
+      ).toBe(false);
+    }
+  });
+});
+
+describe('Prism jtf-rule relation-call', () => {
+  it('should tokenize relation calls and parenthesized constructors', () => {
+    const [token] = tokensOf('add_2 x (succ_1 y) (zero_0)');
+
+    expect(token).toBeInstanceOf(Prism.Token);
+    expect((token as Prism.Token).type).toBe('relation-call');
+    expect(tokenPairs(insideOf(token!))).toEqual([
+      ['function', 'add_2'],
+      ['punctuation', '('],
+      ['operator', 'succ_1'],
+      ['punctuation', ')'],
+      ['punctuation', '('],
+      ['operator', 'zero_0'],
+      ['punctuation', ')'],
+    ]);
+  });
+
+  it('should reject invalid relation call lines', () => {
+    const invalidLines = ['Add x y', '1add x y', '  add x y', 'add', 'add-x y'];
+
+    for (const line of invalidLines) {
+      const tokens = tokensOf(line);
+      expect(
+        tokens.some(item => item instanceof Prism.Token && item.type === 'relation-call'),
+      ).toBe(false);
+    }
+  });
+
+  it('should highlight only matching lines inside multiline and Markdown fenced blocks', () => {
+    const markdown = '# Test\n\n```jtf-rule\n? x\nPlain\n--- [B] base\nadd x (zero) x\n```';
+
+    const highlighted = Prism.highlight(markdown, Prism.languages.markdown!, 'markdown');
 
     expect(highlighted).toContain('language-jtf-rule');
     expect(highlighted).toContain('token identifier-map');

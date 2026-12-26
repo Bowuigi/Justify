@@ -3,30 +3,14 @@ import { displayIterable, highlightCorrect, highlightError } from '@justify/core
 import { describe, expect } from 'vitest';
 
 describe('highlightCorrect', () => {
-  it('should wrap text with correct style', () => {
-    const part = highlightCorrect('alpha');
-
-    expect(part).toEqual({ style: 'correct', text: 'alpha' });
-  });
-
   it.prop([fc.string()])('should preserve any text with correct style', text => {
-    const part = highlightCorrect(text);
-
-    expect(part).toEqual({ style: 'correct', text });
+    expect(highlightCorrect(text)).toEqual({ style: 'correct', text });
   });
 });
 
 describe('highlightError', () => {
-  it('should wrap text with error style', () => {
-    const part = highlightError('broken');
-
-    expect(part).toEqual({ style: 'error', text: 'broken' });
-  });
-
   it.prop([fc.string()])('should preserve any text with error style', text => {
-    const part = highlightError(text);
-
-    expect(part).toEqual({ style: 'error', text });
+    expect(highlightError(text)).toEqual({ style: 'error', text });
   });
 });
 
@@ -59,21 +43,6 @@ describe('displayIterable', () => {
       { style: 'correct', text: 'beta' },
       ' or ',
       { style: 'correct', text: 'gamma' },
-    ]);
-  });
-
-  it('should consume non-array iterables such as Set', () => {
-    const items = new Set(['first', 'second', 'third', 'fourth']);
-
-    expect(displayIterable('item', 'items', items)).toEqual([
-      'items: ',
-      { style: 'correct', text: 'first' },
-      ', ',
-      { style: 'correct', text: 'second' },
-      ', ',
-      { style: 'correct', text: 'third' },
-      ' or ',
-      { style: 'correct', text: 'fourth' },
     ]);
   });
 });

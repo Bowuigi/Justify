@@ -16,21 +16,65 @@ import {
   systemWithInvalidFixity,
 } from './helpers.ts';
 
-describe('systemFromJSONString', () => {
-  it('should load a valid System JSON string', () => {
-    const system = minimalSystem();
+const loaders = [
+  {
+    name: 'systemFromJSONString',
+    load: systemFromJSONString,
+    valid: minimalSystem,
+    invalidSyntax: '{not valid json',
+    expectedSyntaxError: "Expected property name or '}'",
+  },
+  {
+    name: 'queryFromJSONString',
+    load: queryFromJSONString,
+    valid: minimalQuery,
+    invalidSyntax: '[',
+    expectedSyntaxError: 'Unexpected end of JSON input',
+  },
+  {
+    name: 'queryResultFromJSONString',
+    load: queryResultFromJSONString,
+    valid: minimalQueryResult,
+    invalidSyntax: '',
+    expectedSyntaxError: 'Unexpected end of JSON input',
+  },
+];
 
-    const result = systemFromJSONString('nat.json', JSON.stringify(system));
+describe.each(loaders)('$name', ({ load, valid, invalidSyntax, expectedSyntaxError }) => {
+  it('should load a valid JSON string', () => {
+    const value = valid();
 
-    expect(result).toEqual({ success: true, value: system });
+    const result = load('input.json', JSON.stringify(value));
+
+    expect(result).toEqual({ success: true, value });
   });
 
   it('should report a json-parsing diagnostic for invalid JSON syntax', () => {
-    const result = systemFromJSONString('broken.json', '{not valid json');
+    const result = load('broken.json', invalidSyntax);
 
-    expectInvalidSyntaxDiagnostic(result, 'broken.json', "Expected property name or '}'");
+    expectInvalidSyntaxDiagnostic(result, 'broken.json', expectedSyntaxError);
   });
 
+  it.prop([fc.string(), fc.string()])(
+    'should never throw for arbitrary input strings',
+    (filename, input) => {
+      const result = load(filename, input);
+
+      expectWellFormedLoadResult(result, filename);
+    },
+  );
+
+  it.prop([fc.string(), fc.jsonValue()])(
+    'should never throw for any JSON value and preserve diagnostic shape',
+    (filename, value) => {
+      const result = load(filename, JSON.stringify(value));
+
+      expectWellFormedLoadResult(result, filename);
+    },
+  );
+});
+
+describe('systemFromJSONString', () => {
   it('should report empty hints and empty relatedLocations for a non-object root', () => {
     const result = systemFromJSONString('root.json', 'null');
 
@@ -47,24 +91,6 @@ describe('systemFromJSONString', () => {
       ],
     });
   });
-
-  it.prop([fc.string(), fc.string()])(
-    'should never throw for arbitrary input strings',
-    (filename, input) => {
-      const result = systemFromJSONString(filename, input);
-
-      expectWellFormedLoadResult(result, filename);
-    },
-  );
-
-  it.prop([fc.string(), fc.jsonValue()])(
-    'should never throw for any JSON value and preserve diagnostic shape',
-    (filename, value) => {
-      const result = systemFromJSONString(filename, JSON.stringify(value));
-
-      expectWellFormedLoadResult(result, filename);
-    },
-  );
 });
 
 describe('systemFromJSONString diagnostics', () => {
@@ -103,31 +129,6 @@ describe('systemFromJSONString diagnostics', () => {
   });
 });
 
-describe('queryFromJSONString', () => {
-  it('should load a valid Query JSON string', () => {
-    const query = minimalQuery();
-
-    const result = queryFromJSONString('query.json', JSON.stringify(query));
-
-    expect(result).toEqual({ success: true, value: query });
-  });
-
-  it('should report a json-parsing diagnostic for invalid JSON syntax', () => {
-    const result = queryFromJSONString('broken-query.json', '[');
-
-    expectInvalidSyntaxDiagnostic(result, 'broken-query.json', 'Unexpected end of JSON input');
-  });
-
-  it.prop([fc.string(), fc.jsonValue()])(
-    'should never throw for any JSON value and preserve diagnostic shape',
-    (filename, value) => {
-      const result = queryFromJSONString(filename, JSON.stringify(value));
-
-      expectWellFormedLoadResult(result, filename);
-    },
-  );
-});
-
 describe('queryFromJSONString diagnostics', () => {
   it('should report hints and path for an unexpected term discriminator', () => {
     const query = { ...minimalQuery(), args: [{ is: 'bogus' }] };
@@ -157,21 +158,7 @@ describe('queryFromJSONString diagnostics', () => {
   });
 });
 
-describe('queryResultFromJSONString', () => {
-  it('should load a valid QueryResult JSON string', () => {
-    const queryResult = minimalQueryResult();
-
-    const result = queryResultFromJSONString('result.json', JSON.stringify(queryResult));
-
-    expect(result).toEqual({ success: true, value: queryResult });
-  });
-
-  it('should report a json-parsing diagnostic for invalid JSON syntax', () => {
-    const result = queryResultFromJSONString('broken-result.json', '');
-
-    expectInvalidSyntaxDiagnostic(result, 'broken-result.json', 'Unexpected end of JSON input');
-  });
-
+describe('queryResultFromJSONString diagnostics', () => {
   it('should report empty hints and non-empty path for a missing nested required property', () => {
     const queryResult = { count: 1, solutions: [{ variables: {} }] };
 
@@ -183,26 +170,6 @@ describe('queryResultFromJSONString', () => {
     });
   });
 
-  it.prop([fc.string(), fc.string()])(
-    'should never throw for arbitrary input strings',
-    (filename, input) => {
-      const result = queryResultFromJSONString(filename, input);
-
-      expectWellFormedLoadResult(result, filename);
-    },
-  );
-
-  it.prop([fc.string(), fc.jsonValue()])(
-    'should never throw for any JSON value and preserve diagnostic shape',
-    (filename, value) => {
-      const result = queryResultFromJSONString(filename, JSON.stringify(value));
-
-      expectWellFormedLoadResult(result, filename);
-    },
-  );
-});
-
-describe('queryResultFromJSONString diagnostics', () => {
   it('should report suggestions and path for an unexpected property on a solution', () => {
     const queryResult = {
       count: 1,

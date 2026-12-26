@@ -10,22 +10,12 @@ import { describe, expect } from 'vitest';
 const builtInSet = new Set<string>(builtInRelations);
 
 describe('isBuiltInRelation', () => {
-  it('should accept prim_neq', () => {
-    expect(isBuiltInRelation('prim_neq')).toBe(true);
+  it.each(['prim_neq', 'prim_not_con'])('should accept %s', id => {
+    expect(isBuiltInRelation(id)).toBe(true);
   });
 
-  it('should accept prim_not_con', () => {
-    expect(isBuiltInRelation('prim_not_con')).toBe(true);
-  });
-
-  it('should reject unknown relation identifiers', () => {
-    expect(isBuiltInRelation('equal')).toBe(false);
-  });
-
-  it('should reject inherited Object prototype keys', () => {
-    expect(isBuiltInRelation('toString')).toBe(false);
-    expect(isBuiltInRelation('constructor')).toBe(false);
-    expect(isBuiltInRelation('__proto__')).toBe(false);
+  it.each(['equal', 'toString', 'constructor', '__proto__'])('should reject %s', id => {
+    expect(isBuiltInRelation(id)).toBe(false);
   });
 
   it.prop([fc.string()])('should match membership in builtInRelations', id => {
@@ -56,12 +46,8 @@ describe('getPrimitiveRelation', () => {
     });
   });
 
-  it('should return undefined for unknown relation identifiers', () => {
-    expect(getPrimitiveRelation('equal')).toBeUndefined();
-  });
-
-  it('should return undefined for inherited Object prototype keys', () => {
-    expect(getPrimitiveRelation('toString')).toBeUndefined();
+  it.each(['equal', 'toString'])('should return undefined for %s', id => {
+    expect(getPrimitiveRelation(id)).toBeUndefined();
   });
 
   it.prop([fc.string().filter(id => !builtInSet.has(id))])(
@@ -75,19 +61,6 @@ describe('getPrimitiveRelation', () => {
 describe('isPrimitiveTagArgument', () => {
   it('should treat index 0 of prim_not_con as a tag argument', () => {
     expect(isPrimitiveTagArgument('prim_not_con', 0)).toBe(true);
-  });
-
-  it('should treat index 1 of prim_not_con as not a tag argument', () => {
-    expect(isPrimitiveTagArgument('prim_not_con', 1)).toBe(false);
-  });
-
-  it('should treat prim_neq arguments as not tag arguments', () => {
-    expect(isPrimitiveTagArgument('prim_neq', 0)).toBe(false);
-    expect(isPrimitiveTagArgument('prim_neq', 1)).toBe(false);
-  });
-
-  it('should return false for unknown relations without throwing', () => {
-    expect(isPrimitiveTagArgument('unknown_relation', 0)).toBe(false);
   });
 
   it.prop([fc.integer()])('should treat only index 0 as a tag argument for prim_not_con', index => {

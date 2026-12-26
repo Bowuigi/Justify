@@ -2,7 +2,6 @@ import {
   builtInRelations,
   getPrimitiveRelation,
   isPrimitiveTagArgument,
-  primitiveRelations,
   type Derivation,
   type DerivationTerm,
   type Fixity,
@@ -179,7 +178,7 @@ export function extractTeX(system: System): string {
     // \jr<relation>{...}{...}... macros
     relation: [
       ...builtInRelations.map(relation => {
-        const info = primitiveRelations[relation];
+        const info = getPrimitiveRelation(relation)!;
         return [
           relation,
           {

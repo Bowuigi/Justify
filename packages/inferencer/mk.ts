@@ -293,6 +293,7 @@ export function walkLog(log: RuleLog, subst: Substitution): RuleLog {
   };
 }
 
+/** Assumes the substitution is consistent */
 export function cleanConstraints(c: Constraints, subst: Substitution): Constraints {
   return {
     neq: c.neq

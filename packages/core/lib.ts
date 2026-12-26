@@ -6,7 +6,7 @@ import { displayIterable, type Diagnostic } from './diagnostics.ts';
 
 export type * from './codegen/types.d.ts';
 export * from './diagnostics.ts';
-export * from './primitive-relations.ts';
+export * from './primitives.ts';
 
 export type LoadResult<T> =
   | { success: true; value: T }

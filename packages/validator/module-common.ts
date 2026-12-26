@@ -7,9 +7,9 @@ export type SourceOfTruthPath =
   | ['system', 'syntax', string, string, 'arguments']
   | ['query', 'relation'];
 
-import type { RichText } from '../core/diagnostics.ts';
+import type { RichText } from '@justify/core';
 
-export { builtInRelations, isBuiltInRelation } from '../core/primitive-relations.ts';
+export { builtInRelations, isBuiltInRelation } from '@justify/core';
 
 export type LocationPath =
   | ['system', 'relations', string]

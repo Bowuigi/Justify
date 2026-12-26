@@ -1,12 +1,13 @@
-import { type Model, useModel } from '@preact/signals';
-import { act, render, renderHook, screen } from '@testing-library/preact';
+import type { Model } from '@preact/signals';
+import { act, render, screen } from '@testing-library/preact';
 import type { JSX } from 'preact/jsx-runtime';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import baseSystem from '../base-system.jtf.md?raw';
 import { PreviewTool } from '../components/preview-tool.tsx';
 import { LiveSystemProvider } from '../hooks/use-live-system.tsx';
-import { LiveSystemModelClass, type LiveSystemModel } from '../models/live-system.ts';
+import type { LiveSystemModel } from '../models/live-system.ts';
+import { createLiveSystem } from './helpers.ts';
 
 const multiRelationSystem = `${baseSystem}
 ## test_ing
@@ -89,11 +90,6 @@ grammar:
 \`\`\`
 `;
 
-function create(source: string): Model<LiveSystemModel> {
-  const { result } = renderHook(() => useModel(() => new LiveSystemModelClass(source)));
-  return result.current;
-}
-
 function Tool({ model }: { model: LiveSystemModel }): JSX.Element {
   return (
     <LiveSystemProvider model={model}>
@@ -103,16 +99,16 @@ function Tool({ model }: { model: LiveSystemModel }): JSX.Element {
 }
 
 function mount(source: string): { live: Model<LiveSystemModel>; container: Element } {
-  const live = create(source);
+  const live = createLiveSystem(source);
   const { container } = render(<Tool model={live} />);
   return { live, container };
 }
 
-describe('PreviewTool base system and relations', () => {
-  beforeEach(() => {
-    vi.useFakeTimers();
-  });
+beforeEach(() => {
+  vi.useFakeTimers();
+});
 
+describe('PreviewTool base system and relations', () => {
   it('should render section headings and base KaTeX without errors', () => {
     const { container } = mount(baseSystem);
 
@@ -149,10 +145,6 @@ describe('PreviewTool base system and relations', () => {
 });
 
 describe('PreviewTool resilience and updates', () => {
-  beforeEach(() => {
-    vi.useFakeTimers();
-  });
-
   it('should isolate KaTeX errors to the invalid expression', () => {
     const { container } = mount(badExpressionMarkdown);
 

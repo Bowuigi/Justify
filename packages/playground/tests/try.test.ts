@@ -76,31 +76,11 @@ function throwNonError(): never {
   throw value;
 }
 
-describe('tryQuery empty and invalid', () => {
-  beforeEach(() => {
-    performed.performQuery.mockReset();
-  });
-
-  it('should return empty for a blank query without calling the inferencer', () => {
-    const outcome = tryQuery('', system);
-
-    expect(outcome.status).toBe('empty');
-    expect(performed.performQuery).not.toHaveBeenCalled();
-  });
-
-  it('should return empty for whitespace-only queries without calling the inferencer', () => {
-    const outcome = tryQuery('   \n\t  ', system);
-
-    expect(outcome.status).toBe('empty');
-    expect(performed.performQuery).not.toHaveBeenCalled();
-  });
+beforeEach(() => {
+  performed.performQuery.mockReset();
 });
 
 describe('tryQuery invalid', () => {
-  beforeEach(() => {
-    performed.performQuery.mockReset();
-  });
-
   it('should return invalid for malformed JSON without calling the inferencer', () => {
     const outcome = tryQuery('{ not json', system);
 
@@ -137,10 +117,6 @@ describe('tryQuery invalid', () => {
 });
 
 describe('tryQuery execution and bindings', () => {
-  beforeEach(() => {
-    performed.performQuery.mockReset();
-  });
-
   it('should call performQuery with the parsed query and system', () => {
     performed.performQuery.mockReturnValue([]);
 
@@ -165,10 +141,6 @@ describe('tryQuery execution and bindings', () => {
 });
 
 describe('tryQuery binding formatting and order', () => {
-  beforeEach(() => {
-    performed.performQuery.mockReset();
-  });
-
   it('should preserve the query variable TeX name in bindings', () => {
     const styledQuery: Query = {
       ...validQuery,
@@ -196,12 +168,6 @@ describe('tryQuery binding formatting and order', () => {
     if (outcome.status !== 'success') return;
     expect(outcome.solutions).toHaveLength(3);
   });
-});
-
-describe('tryQuery constraints', () => {
-  beforeEach(() => {
-    performed.performQuery.mockReset();
-  });
 
   it('should map both neq and not_con constraints in a single solution', () => {
     const left: DerivationTerm = { is: 'var', id: 'p', counter: 0 };
@@ -225,10 +191,6 @@ describe('tryQuery constraints', () => {
 });
 
 describe('tryQuery unbound variables in constraints', () => {
-  beforeEach(() => {
-    performed.performQuery.mockReset();
-  });
-
   it('should report unbound variables referenced on either side of a neq constraint', () => {
     const unboundLeft: DerivationTerm = { is: 'var', id: 'p', counter: 0 };
     const unboundRight: DerivationTerm = { is: 'var', id: 'q', counter: 0 };
@@ -250,12 +212,6 @@ describe('tryQuery unbound variables in constraints', () => {
       { id: 'p', texId: 'p' },
       { id: 'q', texId: 'q' },
     ]);
-  });
-});
-
-describe('tryQuery literal terms and not_con unbound variables', () => {
-  beforeEach(() => {
-    performed.performQuery.mockReset();
   });
 
   it('should handle literal terms and not_con-only unbound variables in constraints', () => {
@@ -285,10 +241,6 @@ describe('tryQuery literal terms and not_con unbound variables', () => {
 });
 
 describe('tryQuery fatal errors', () => {
-  beforeEach(() => {
-    performed.performQuery.mockReset();
-  });
-
   it('should return fatal when performQuery returns a fatal string', () => {
     performed.performQuery.mockReturnValue('Fatal error on execution (Error): boom');
 

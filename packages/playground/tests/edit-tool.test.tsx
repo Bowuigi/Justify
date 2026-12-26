@@ -1,29 +1,14 @@
-import { useModel } from '@preact/signals';
-import { act, fireEvent, render, renderHook } from '@testing-library/preact';
+import { act, fireEvent, render } from '@testing-library/preact';
 import type { JSX } from 'preact';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import baseSystem from '../base-system.jtf.md?raw';
 import { EditTool } from '../components/edit-tool.tsx';
 import { LiveSystemProvider } from '../hooks/use-live-system.tsx';
-import { type LiveSystemModel, LiveSystemModelClass } from '../models/live-system.ts';
+import type { LiveSystemModel } from '../models/live-system.ts';
+import { createLiveSystem } from './helpers.ts';
 
-function createModel(): LiveSystemModel {
-  const { result } = renderHook(() => useModel(() => new LiveSystemModelClass(baseSystem)));
-  return result.current;
-}
-
-function TestEditTool(): JSX.Element {
-  const model = useModel(() => new LiveSystemModelClass(baseSystem));
-
-  return (
-    <LiveSystemProvider model={model}>
-      <EditTool />
-    </LiveSystemProvider>
-  );
-}
-
-function TestControlledEditTool({ model }: { model: LiveSystemModel }): JSX.Element {
+function TestEditTool({ model }: { model: LiveSystemModel }): JSX.Element {
   return (
     <LiveSystemProvider model={model}>
       <EditTool />
@@ -33,15 +18,16 @@ function TestControlledEditTool({ model }: { model: LiveSystemModel }): JSX.Elem
 
 describe('EditTool rendering and sync', () => {
   it('should show the base system in the editor after mount', () => {
-    const { container } = render(<TestEditTool />);
+    const model = createLiveSystem();
+    const { container } = render(<TestEditTool model={model} />);
 
     const code = container.querySelector('code')!;
     expect(code.textContent).toContain('Starter System, natural numbers');
   });
 
   it('should update the editor when the buffer changes outside the editor', async () => {
-    const model = createModel();
-    const { container } = render(<TestControlledEditTool model={model} />);
+    const model = createLiveSystem();
+    const { container } = render(<TestEditTool model={model} />);
 
     await act(() => {
       model.editorBuffer.value = baseSystem.replace(
@@ -56,8 +42,8 @@ describe('EditTool rendering and sync', () => {
 
 describe('EditTool input handling', () => {
   it('should update the buffer signal when the user edits the code element', async () => {
-    const model = createModel();
-    const { container } = render(<TestControlledEditTool model={model} />);
+    const model = createLiveSystem();
+    const { container } = render(<TestEditTool model={model} />);
     const code = container.querySelector('code')!;
 
     await act(() => {
@@ -69,8 +55,8 @@ describe('EditTool input handling', () => {
   });
 
   it('should keep the editor DOM intact when input already matches the buffer', async () => {
-    const model = createModel();
-    const { container } = render(<TestControlledEditTool model={model} />);
+    const model = createLiveSystem();
+    const { container } = render(<TestEditTool model={model} />);
     const code = container.querySelector('code')!;
     code.textContent = 'same code';
     const editedNode = code.firstChild;
@@ -84,8 +70,12 @@ describe('EditTool input handling', () => {
   });
 });
 
-describe('EditTool interactions and cleanup', () => {
+describe('EditTool interactions', () => {
   let originalExecCommand: PropertyDescriptor | undefined;
+
+  beforeEach(() => {
+    originalExecCommand = Object.getOwnPropertyDescriptor(document, 'execCommand');
+  });
 
   afterEach(() => {
     globalThis.getSelection()?.removeAllRanges();
@@ -94,19 +84,18 @@ describe('EditTool interactions and cleanup', () => {
     } else {
       Reflect.deleteProperty(document, 'execCommand');
     }
-    originalExecCommand = undefined;
     vi.restoreAllMocks();
   });
 
   it('should insert two spaces when pressing Tab', () => {
-    originalExecCommand = Object.getOwnPropertyDescriptor(document, 'execCommand');
     const execCommand = vi.fn();
     Object.defineProperty(document, 'execCommand', {
       value: execCommand,
       configurable: true,
       writable: true,
     });
-    const { container } = render(<TestEditTool />);
+    const model = createLiveSystem();
+    const { container } = render(<TestEditTool model={model} />);
     const code = container.querySelector('code')!;
     const range = document.createRange();
     range.setStart(code, 0);
@@ -123,8 +112,8 @@ describe('EditTool interactions and cleanup', () => {
 
 describe('EditTool cleanup', () => {
   it('should stop reacting to buffer changes after unmount', async () => {
-    const model = createModel();
-    const { container, unmount } = render(<TestControlledEditTool model={model} />);
+    const model = createLiveSystem();
+    const { container, unmount } = render(<TestEditTool model={model} />);
     const code = container.querySelector('code')!;
     const before = code.textContent;
 

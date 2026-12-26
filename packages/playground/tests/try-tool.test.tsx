@@ -1,14 +1,14 @@
 import { fc, it as fcIt } from '@fast-check/vitest';
 import type * as Inferencer from '@justify/inferencer';
-import { useModel } from '@preact/signals';
-import { act, fireEvent, render, renderHook, screen } from '@testing-library/preact';
+import { act, fireEvent, render, screen } from '@testing-library/preact';
 import type { JSX } from 'preact/jsx-runtime';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import baseSystem from '../base-system.jtf.md?raw';
 import { TryTool } from '../components/try-tool.tsx';
 import { LiveSystemProvider } from '../hooks/use-live-system.tsx';
-import { LiveSystemModelClass, type LiveSystemModel } from '../models/live-system.ts';
+import type { LiveSystemModel } from '../models/live-system.ts';
+import { createLiveSystem } from './helpers.ts';
 
 const performed = vi.hoisted(() => ({ performQuery: vi.fn() }));
 
@@ -41,11 +41,6 @@ const solutionWithBinding = {
   derivation: undefined,
 };
 
-function create(source: string = baseSystem): LiveSystemModel {
-  const { result } = renderHook(() => useModel(() => new LiveSystemModelClass(source)));
-  return result.current;
-}
-
 function Tool({ model }: { model: LiveSystemModel }): JSX.Element {
   return (
     <LiveSystemProvider model={model}>
@@ -58,7 +53,7 @@ function mount(source: string = baseSystem): {
   model: LiveSystemModel;
   container: Element;
 } {
-  const model = create(source);
+  const model = createLiveSystem(source);
   const { container } = render(<Tool model={model} />);
   return { model, container };
 }
@@ -81,9 +76,9 @@ function resetTryTool(): void {
   performed.performQuery.mockReturnValue([solutionWithBinding]);
 }
 
-describe('TryTool empty and clearing', () => {
-  beforeEach(resetTryTool);
+beforeEach(resetTryTool);
 
+describe('TryTool empty and clearing', () => {
   it('should start with an empty textarea, disabled Clear button, and no fatal error', () => {
     const { container } = mount();
 
@@ -129,8 +124,6 @@ describe('TryTool empty and clearing', () => {
 });
 
 describe('TryTool validation and execution', () => {
-  beforeEach(resetTryTool);
-
   it('should show a JSON parsing diagnostic without calling the inferencer', () => {
     mount();
 
@@ -180,8 +173,6 @@ describe('TryTool validation and execution', () => {
 });
 
 describe('TryTool solution rendering', () => {
-  beforeEach(resetTryTool);
-
   it('should number solutions starting at 1 in inferencer order', () => {
     performed.performQuery.mockReturnValue([solutionWithBinding, solutionWithBinding]);
     mount();
@@ -231,8 +222,6 @@ describe('TryTool solution rendering', () => {
 });
 
 describe('TryTool constraints', () => {
-  beforeEach(resetTryTool);
-
   it('should show neq constraints and unbound variables with separators', () => {
     performed.performQuery.mockReturnValue([
       {
@@ -266,8 +255,6 @@ describe('TryTool constraints', () => {
 });
 
 describe('TryTool mixed constraints', () => {
-  beforeEach(resetTryTool);
-
   it('should render both neq and not_con constraints together', () => {
     performed.performQuery.mockReturnValue([
       {
@@ -290,8 +277,6 @@ describe('TryTool mixed constraints', () => {
 });
 
 describe('TryTool outcomes and error retention', () => {
-  beforeEach(resetTryTool);
-
   it('should replace the previous result with No solutions when a query returns none', () => {
     mount();
     typeQuery(validQueryText);

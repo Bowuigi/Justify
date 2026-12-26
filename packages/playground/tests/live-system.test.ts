@@ -2,16 +2,11 @@ import { fc, it as fcIt } from '@fast-check/vitest';
 import type * as MarkdownDsl from '@justify/markdown-dsl';
 import { extractTeX } from '@justify/tex-extractor';
 import type * as Validator from '@justify/validator';
-import { type Model, useModel } from '@preact/signals';
-import { renderHook } from '@testing-library/preact';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import baseSystem from '../base-system.jtf.md?raw';
-import {
-  type LiveSystemModel,
-  LiveSystemModelClass,
-  processSystemSource,
-} from '../models/live-system.ts';
+import { processSystemSource } from '../models/live-system.ts';
+import { createLiveSystem } from './helpers.ts';
 
 const boundaries = vi.hoisted(() => ({ throwPipeline: false, throwValidator: false }));
 
@@ -37,11 +32,6 @@ vi.mock('@justify/validator', async importOriginal => {
   };
 });
 
-function create(initial: string = baseSystem): Model<LiveSystemModel> {
-  const { result } = renderHook(() => useModel(() => new LiveSystemModelClass(initial)));
-  return result.current;
-}
-
 function changeDescription(source: string, description: string): string {
   return source.replace(/^description: .*$/m, `description: ${description}`);
 }
@@ -51,6 +41,8 @@ function resetModelEnv(): void {
   boundaries.throwPipeline = false;
   boundaries.throwValidator = false;
 }
+
+beforeEach(resetModelEnv);
 
 describe('processSystemSource', () => {
   fcIt.prop([fc.string({ unit: fc.constantFrom(' ', '\t', '\n', '\r') })])(
@@ -69,10 +61,8 @@ describe('processSystemSource', () => {
 });
 
 describe('LiveSystemModelClass initialization', () => {
-  beforeEach(resetModelEnv);
-
   it('should initialize with a valid state and verified system for the base system', () => {
-    const live = create();
+    const live = createLiveSystem();
 
     expect(live.state.value).toEqual({ is: 'valid' });
     expect(live.verifiedSystem.value).toBeDefined();
@@ -80,7 +70,7 @@ describe('LiveSystemModelClass initialization', () => {
   });
 
   it('should reject an invalid initial Markdown system with diagnostic details', () => {
-    expect(() => create('   \n')).toThrow(
+    expect(() => createLiveSystem('   \n')).toThrow(
       'The initial system must be valid.\nNo metadata provided at the start of the document',
     );
   });
@@ -90,8 +80,8 @@ describe('LiveSystemModelClass initialization', () => {
 
     let caughtMessage = '';
     try {
-      create(broken);
-      expect.unreachable('Expected create to throw');
+      createLiveSystem(broken);
+      expect.unreachable('Expected createLiveSystem to throw');
     } catch (error) {
       caughtMessage = error instanceof Error ? error.message : String(error);
     }
@@ -104,10 +94,8 @@ describe('LiveSystemModelClass initialization', () => {
 });
 
 describe('LiveSystemModelClass debounce and staleness', () => {
-  beforeEach(resetModelEnv);
-
   it('should debounce edits for 300 ms before updating state', () => {
-    const live = create();
+    const live = createLiveSystem();
     live.editorBuffer.value = changeDescription(baseSystem, '[');
 
     vi.advanceTimersByTime(299);
@@ -118,7 +106,7 @@ describe('LiveSystemModelClass debounce and staleness', () => {
   });
 
   it('should cancel an earlier invalid timer when a later valid edit arrives', () => {
-    const live = create();
+    const live = createLiveSystem();
     live.editorBuffer.value = changeDescription(baseSystem, '[');
 
     vi.advanceTimersByTime(250);
@@ -134,7 +122,7 @@ describe('LiveSystemModelClass debounce and staleness', () => {
   });
 
   it('should stay stale when undoing to known-good text until validation finishes', () => {
-    const live = create();
+    const live = createLiveSystem();
     const knownGood = changeDescription(baseSystem, 'Known good');
     live.editorBuffer.value = knownGood;
     vi.advanceTimersByTime(300);
@@ -152,10 +140,8 @@ describe('LiveSystemModelClass debounce and staleness', () => {
 });
 
 describe('LiveSystemModelClass diagnostics and preamble', () => {
-  beforeEach(resetModelEnv);
-
   it('should produce only Markdown DSL diagnostics for a Markdown error', () => {
-    const live = create();
+    const live = createLiveSystem();
     live.editorBuffer.value = changeDescription(baseSystem, '[');
 
     vi.advanceTimersByTime(300);
@@ -168,7 +154,7 @@ describe('LiveSystemModelClass diagnostics and preamble', () => {
   });
 
   it('should produce validator diagnostics for a semantic error', () => {
-    const live = create();
+    const live = createLiveSystem();
     live.editorBuffer.value = baseSystem.replace('add x y z', 'missing x y z');
 
     vi.advanceTimersByTime(300);
@@ -181,7 +167,7 @@ describe('LiveSystemModelClass diagnostics and preamble', () => {
   });
 
   it('should keep the previous verified system and preamble after an invalid attempt', () => {
-    const live = create();
+    const live = createLiveSystem();
     const previousSystem = live.verifiedSystem.value;
     const previousPreamble = live.texPreamble.value;
 
@@ -195,11 +181,9 @@ describe('LiveSystemModelClass diagnostics and preamble', () => {
   });
 });
 
-describe('LiveSystemModelClass preamble updates', () => {
-  beforeEach(resetModelEnv);
-
+describe('LiveSystemModelClass preamble and error boundaries', () => {
   it('should update the TeX preamble with the verified system after a valid edit', () => {
-    const live = create();
+    const live = createLiveSystem();
     const previousPreamble = live.texPreamble.value;
     expect(previousPreamble).toEqual(extractTeX(live.verifiedSystem.value));
 
@@ -212,58 +196,42 @@ describe('LiveSystemModelClass preamble updates', () => {
   });
 });
 
-describe('LiveSystemModelClass markdown-dsl error boundary', () => {
-  beforeEach(resetModelEnv);
+describe('LiveSystemModelClass error boundaries', () => {
+  it.each([
+    {
+      flag: 'throwPipeline',
+      origin: 'markdown-dsl',
+      message: 'The Markdown DSL failed unexpectedly.',
+    },
+    {
+      flag: 'throwValidator',
+      origin: 'validator',
+      message: 'The validator failed unexpectedly.',
+    },
+  ] as const)(
+    'should return a complete boundary diagnostic when $origin throws',
+    ({ flag, origin, message }) => {
+      const live = createLiveSystem();
+      const previous = live.verifiedSystem.value;
+      boundaries[flag] = true;
 
-  it('should return a complete boundary diagnostic when the Markdown DSL throws', () => {
-    const live = create();
-    const previous = live.verifiedSystem.value;
-    boundaries.throwPipeline = true;
+      live.editorBuffer.value = changeDescription(baseSystem, 'Changed');
+      vi.advanceTimersByTime(300);
 
-    live.editorBuffer.value = changeDescription(baseSystem, 'Changed');
-    vi.advanceTimersByTime(300);
-
-    expect(live.state.value).toEqual({
-      is: 'invalid',
-      diagnostics: [
-        {
-          source: '<editor>',
-          origin: 'markdown-dsl',
-          message: ['The Markdown DSL failed unexpectedly.'],
-          hints: [],
-          relatedLocations: [],
-        },
-      ],
-    });
-    expect(live.verifiedSystem.value).toBe(previous);
-    expect(live.outOfDate.value).toBe(true);
-  });
-});
-
-describe('LiveSystemModelClass validator error boundary', () => {
-  beforeEach(resetModelEnv);
-
-  it('should return a complete boundary diagnostic when the validator throws', () => {
-    const live = create();
-    const previous = live.verifiedSystem.value;
-    boundaries.throwValidator = true;
-
-    live.editorBuffer.value = changeDescription(baseSystem, 'Changed');
-    vi.advanceTimersByTime(300);
-
-    expect(live.state.value).toEqual({
-      is: 'invalid',
-      diagnostics: [
-        {
-          source: '<editor>',
-          origin: 'validator',
-          message: ['The validator failed unexpectedly.'],
-          hints: [],
-          relatedLocations: [],
-        },
-      ],
-    });
-    expect(live.verifiedSystem.value).toBe(previous);
-    expect(live.outOfDate.value).toBe(true);
-  });
+      expect(live.state.value).toEqual({
+        is: 'invalid',
+        diagnostics: [
+          {
+            source: '<editor>',
+            origin,
+            message: [message],
+            hints: [],
+            relatedLocations: [],
+          },
+        ],
+      });
+      expect(live.verifiedSystem.value).toBe(previous);
+      expect(live.outOfDate.value).toBe(true);
+    },
+  );
 });

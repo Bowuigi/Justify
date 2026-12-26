@@ -1,6 +1,5 @@
 import type { Diagnostic } from '@justify/core';
-import { type Model, useModel } from '@preact/signals';
-import { render, renderHook, screen } from '@testing-library/preact';
+import { render, screen } from '@testing-library/preact';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import baseSystem from '../base-system.jtf.md?raw';
@@ -9,12 +8,7 @@ import { LocationPath } from '../components/location-path.tsx';
 import { RichText } from '../components/rich-text.tsx';
 import { ValidateTool } from '../components/validate-tool.tsx';
 import { LiveSystemProvider } from '../hooks/use-live-system.tsx';
-import { type LiveSystemModel, LiveSystemModelClass } from '../models/live-system.ts';
-
-function create(initial: string = baseSystem): Model<LiveSystemModel> {
-  const { result } = renderHook(() => useModel(() => new LiveSystemModelClass(initial)));
-  return result.current;
-}
+import { createLiveSystem } from './helpers.ts';
 
 function validatorDiagnostic(): Diagnostic {
   return {
@@ -30,24 +24,12 @@ function validatorDiagnostic(): Diagnostic {
   };
 }
 
-function markdownDslDiagnostic(): Diagnostic {
-  return {
-    source: '<editor>',
-    origin: 'markdown-dsl',
-    message: ['Malformed YAML front matter'],
-    hints: [],
-    relatedLocations: [],
-  };
-}
-
-function jsonParsingDiagnostic(): Diagnostic {
-  return {
-    source: '<query>',
-    origin: 'json-parsing',
-    message: ['Unexpected end of JSON input'],
-    hints: [],
-    relatedLocations: [],
-  };
+function minimalDiagnostic(
+  origin: Diagnostic['origin'],
+  source: string,
+  message: string,
+): Diagnostic {
+  return { source, origin, message: [message], hints: [], relatedLocations: [] };
 }
 
 describe('RichText', () => {
@@ -125,19 +107,21 @@ describe('DiagnosticCard', () => {
 
     expect(screen.getByRole('alert').textContent).toContain('Lines 10 - 12');
   });
+});
 
-  it('should show the Markdown DSL origin label and omit empty sections', () => {
-    render(<DiagnosticCard diagnostic={markdownDslDiagnostic()} />);
+describe('DiagnosticCard origins', () => {
+  it.each([
+    ['markdown-dsl', '<editor>', 'Malformed YAML front matter', 'Markdown DSL'],
+    ['json-parsing', '<query>', 'Unexpected end of JSON input', 'JSON parsing'],
+  ] as const)(
+    'should show the %s origin label and omit empty sections',
+    (origin, source, msg, label) => {
+      render(<DiagnosticCard diagnostic={minimalDiagnostic(origin, source, msg)} />);
 
-    expect(screen.getByText('Markdown DSL')).not.toBeNull();
-    expect(screen.getByRole('alert').children).toHaveLength(2);
-  });
-
-  it('should show the JSON parsing origin label', () => {
-    render(<DiagnosticCard diagnostic={jsonParsingDiagnostic()} />);
-
-    expect(screen.getByText('JSON parsing')).not.toBeNull();
-  });
+      expect(screen.getByText(label)).not.toBeNull();
+      expect(screen.getByRole('alert').children).toHaveLength(2);
+    },
+  );
 });
 
 describe('ValidateTool', () => {
@@ -146,7 +130,7 @@ describe('ValidateTool', () => {
   });
 
   it('should show All good! for a valid state', () => {
-    const live = create();
+    const live = createLiveSystem();
 
     render(
       <LiveSystemProvider model={live}>
@@ -158,7 +142,7 @@ describe('ValidateTool', () => {
   });
 
   it('should show one card for every diagnostic in an invalid state', () => {
-    const live = create();
+    const live = createLiveSystem();
     live.editorBuffer.value = baseSystem.replace('add x y z', 'missing x y z');
     vi.advanceTimersByTime(300);
 

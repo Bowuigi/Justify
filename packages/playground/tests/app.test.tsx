@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import baseSystem from '../base-system.jtf.md?raw';
 import { BUFFER_KEY } from '../hooks/use-editor-persistence.ts';
+import { stubMatchMedia } from './helpers.ts';
 
 async function mountApp(): Promise<void> {
   await act(async () => {
@@ -17,25 +18,6 @@ function optionByValue(select: HTMLSelectElement, value: string): HTMLOptionElem
     throw new Error(`Missing option with value ${value}`);
   }
   return option;
-}
-
-function noop(): void {
-  // Intentional empty handler for MediaQueryList test double.
-}
-
-function stubMatchMedia(): void {
-  vi.stubGlobal(
-    'matchMedia',
-    (query: string) =>
-      ({
-        matches: false,
-        media: query,
-        onchange: null,
-        addEventListener: noop,
-        removeEventListener: noop,
-        dispatchEvent: () => false,
-      }) as unknown as MediaQueryList,
-  );
 }
 
 function resetAppDom(): void {
@@ -54,10 +36,10 @@ function teardownAppDom(): void {
   document.body.innerHTML = '';
 }
 
-describe('App mount and layouts', () => {
-  beforeEach(resetAppDom);
-  afterEach(teardownAppDom);
+beforeEach(resetAppDom);
+afterEach(teardownAppDom);
 
+describe('App mount and layouts', () => {
   it('should mount into #app with the side by side layout and persist the buffer', async () => {
     await mountApp();
 
@@ -94,9 +76,6 @@ describe('App mount and layouts', () => {
 });
 
 describe('App pane tool selection', () => {
-  beforeEach(resetAppDom);
-  afterEach(teardownAppDom);
-
   it('should disable tools already active in another pane', async () => {
     await mountApp();
 
@@ -139,9 +118,6 @@ describe('App pane tool selection', () => {
 });
 
 describe('App same-tool reselection', () => {
-  beforeEach(resetAppDom);
-  afterEach(teardownAppDom);
-
   it('should keep the current tool when re-selecting the same tool', async () => {
     await mountApp();
     const [, leftTool] = screen.getAllByRole<HTMLSelectElement>('combobox');

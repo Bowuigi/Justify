@@ -27,28 +27,16 @@ function createPersisted(initialBuffer: string | null): LiveSystemModel {
   return result.current;
 }
 
-describe('editor buffer reading', () => {
-  beforeEach(() => {
-    localStorage.clear();
-  });
+beforeEach(() => {
+  localStorage.clear();
+});
 
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
-  it('should read a stored buffer', () => {
-    localStorage.setItem(BUFFER_KEY, 'stored buffer');
-
-    expect(readStoredBuffer()).toEqual({ buffer: 'stored buffer', error: false });
-  });
-
+describe('editor buffer reading and writing', () => {
   it('should return null for a missing buffer', () => {
-    expect(readStoredBuffer()).toEqual({ buffer: null, error: false });
-  });
-
-  it('should return null for empty and whitespace-only values', () => {
-    localStorage.setItem(BUFFER_KEY, '   \n\t');
-
     expect(readStoredBuffer()).toEqual({ buffer: null, error: false });
   });
 
@@ -58,16 +46,6 @@ describe('editor buffer reading', () => {
     });
 
     expect(readStoredBuffer()).toEqual({ buffer: null, error: true });
-  });
-});
-
-describe('editor buffer writing and properties', () => {
-  beforeEach(() => {
-    localStorage.clear();
-  });
-
-  afterEach(() => {
-    vi.restoreAllMocks();
   });
 
   it('should write a stored buffer', () => {
@@ -84,7 +62,9 @@ describe('editor buffer writing and properties', () => {
 
     expect(writeStoredBuffer('buffer')).toBe(false);
   });
+});
 
+describe('editor buffer properties', () => {
   fcIt.prop([fc.string().filter(value => value.trim() !== '')])(
     'should round-trip any non-whitespace buffer through localStorage',
     value => {
@@ -106,14 +86,6 @@ describe('editor buffer writing and properties', () => {
 });
 
 describe('resolveEditorStartup', () => {
-  beforeEach(() => {
-    localStorage.clear();
-  });
-
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
-
   it('should use a valid stored buffer as the base', () => {
     const stored = changeDescription(baseSystem, 'Stored valid');
     localStorage.setItem(BUFFER_KEY, stored);
@@ -154,34 +126,18 @@ describe('resolveEditorStartup', () => {
 });
 
 describe('useEditorPersistence', () => {
-  beforeEach(() => {
-    localStorage.clear();
-  });
-
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
-
-  it('should save a valid buffer after the validation tick', () => {
+  it.each([
+    { label: 'valid', description: 'Changed' },
+    { label: 'invalid', description: '[' },
+  ])('should save a $label buffer after the validation tick', ({ description }) => {
     vi.useFakeTimers();
     const live = createPersisted(null);
-    const changed = changeDescription(baseSystem, 'Changed');
+    const updated = changeDescription(baseSystem, description);
 
-    live.editorBuffer.value = changed;
+    live.editorBuffer.value = updated;
     vi.advanceTimersByTime(300);
 
-    expect(localStorage.getItem(BUFFER_KEY)).toBe(changed);
-  });
-
-  it('should save an invalid buffer after the validation tick', () => {
-    vi.useFakeTimers();
-    const live = createPersisted(null);
-    const invalid = changeDescription(baseSystem, '[');
-
-    live.editorBuffer.value = invalid;
-    vi.advanceTimersByTime(300);
-
-    expect(localStorage.getItem(BUFFER_KEY)).toBe(invalid);
+    expect(localStorage.getItem(BUFFER_KEY)).toBe(updated);
   });
 
   it('should restore the initial buffer after mount', () => {

@@ -29,6 +29,14 @@ function tokenPairs(items: Array<Prism.Token | string>): Array<[string, string]>
     .map(token => [token.type, typeof token.content === 'string' ? token.content : '']);
 }
 
+function expectRejected(type: string, lines: ReadonlyArray<string>): void {
+  for (const line of lines) {
+    expect(tokensOf(line).some(item => item instanceof Prism.Token && item.type === type)).toBe(
+      false,
+    );
+  }
+}
+
 describe('Prism YAML-backed JTF languages', () => {
   it('should reuse the YAML grammar for jtf-syntax and jtf-relation', () => {
     expect(Prism.languages['jtf-syntax']).toBe(Prism.languages.yaml);
@@ -76,7 +84,7 @@ describe('Prism jtf-rule divider-group', () => {
   });
 
   it('should reject invalid divider lines', () => {
-    const invalidLines = [
+    expectRejected('divider-group', [
       '-- [A] r',
       '--- [] r',
       '--- [A]B] r',
@@ -85,14 +93,7 @@ describe('Prism jtf-rule divider-group', () => {
       '--- [A] r-2',
       'prefix --- [A] r',
       '--- [A] r trailing',
-    ];
-
-    for (const line of invalidLines) {
-      const tokens = tokensOf(line);
-      expect(
-        tokens.some(item => item instanceof Prism.Token && item.type === 'divider-group'),
-      ).toBe(false);
-    }
+    ]);
   });
 });
 
@@ -116,14 +117,7 @@ describe('Prism jtf-rule identifier-map', () => {
   });
 
   it('should reject non-leading or spaceless identifier maps', () => {
-    const invalidLines = ['x ? y', '  % a', '?no_space', '%no_space'];
-
-    for (const line of invalidLines) {
-      const tokens = tokensOf(line);
-      expect(
-        tokens.some(item => item instanceof Prism.Token && item.type === 'identifier-map'),
-      ).toBe(false);
-    }
+    expectRejected('identifier-map', ['x ? y', '  % a', '?no_space', '%no_space']);
   });
 });
 
@@ -145,14 +139,7 @@ describe('Prism jtf-rule relation-call', () => {
   });
 
   it('should reject invalid relation call lines', () => {
-    const invalidLines = ['Add x y', '1add x y', '  add x y', 'add', 'add-x y'];
-
-    for (const line of invalidLines) {
-      const tokens = tokensOf(line);
-      expect(
-        tokens.some(item => item instanceof Prism.Token && item.type === 'relation-call'),
-      ).toBe(false);
-    }
+    expectRejected('relation-call', ['Add x y', '1add x y', '  add x y', 'add', 'add-x y']);
   });
 
   it('should highlight only matching lines inside multiline and Markdown fenced blocks', () => {

@@ -14,6 +14,8 @@ import {
   validIdArb,
 } from './fixtures.ts';
 
+fc.configureGlobal({ seed: 2026 });
+
 function nestSucc(depth: number, leaf: Term): Term {
   let term = leaf;
   for (let idx = 0; idx < depth; idx++) {

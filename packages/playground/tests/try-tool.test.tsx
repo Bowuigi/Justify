@@ -10,6 +10,8 @@ import { LiveSystemProvider } from '../hooks/use-live-system.tsx';
 import type { LiveSystemModel } from '../models/live-system.ts';
 import { createLiveSystem } from './helpers.ts';
 
+fc.configureGlobal({ seed: 2026 });
+
 const performed = vi.hoisted(() => ({ performQuery: vi.fn() }));
 
 vi.mock('@justify/inferencer', async importOriginal => {

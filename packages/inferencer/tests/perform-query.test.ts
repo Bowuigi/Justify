@@ -16,6 +16,8 @@ import {
   zeroValue,
 } from './helpers.ts';
 
+fc.configureGlobal({ seed: 2026 });
+
 const fixtureSystem = valueSystem('A minimal system for public query tests', {
   value: makeRelation(
     'A value is a zero or a successor',

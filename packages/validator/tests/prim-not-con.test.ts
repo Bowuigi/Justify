@@ -1,4 +1,4 @@
-import { it } from '@fast-check/vitest';
+import { fc, it } from '@fast-check/vitest';
 import type { SystemRelationRulePremise, Term } from '@justify/core';
 import { describe, expect } from 'vitest';
 
@@ -17,6 +17,8 @@ import {
   repeatZero,
   zeroTerm,
 } from './fixtures.ts';
+
+fc.configureGlobal({ seed: 2026 });
 
 function notConPremise(args: Array<Term>): SystemRelationRulePremise {
   return { relation: 'prim_not_con', args };

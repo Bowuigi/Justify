@@ -3,6 +3,8 @@ import { describe, expect } from 'vitest';
 
 import { extract } from './helpers.ts';
 
+fc.configureGlobal({ seed: 2026 });
+
 function argNames(count: number): Array<string> {
   return Array.from({ length: count }, (_, index) => `a${index}`);
 }

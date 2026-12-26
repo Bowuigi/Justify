@@ -11,6 +11,8 @@ import {
   validIdArb,
 } from './fixtures.ts';
 
+fc.configureGlobal({ seed: 2026 });
+
 const PAT_PATH = ['system', 'relations', 'check', 'rules', 'base', 'patterns'];
 const ARGS_PATH = ['system', 'relations', 'check', 'arguments'];
 

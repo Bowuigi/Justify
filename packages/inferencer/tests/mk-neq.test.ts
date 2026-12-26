@@ -14,6 +14,8 @@ import {
   type VariableTerm,
 } from './helpers.ts';
 
+fc.configureGlobal({ seed: 2026 });
+
 type Solution = ReturnType<typeof run>[number];
 
 function expectUnchangedState(solution: Solution): void {

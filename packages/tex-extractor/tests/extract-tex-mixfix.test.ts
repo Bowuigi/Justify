@@ -5,6 +5,8 @@ import { describe, expect } from 'vitest';
 import { extractTeX } from '../lib.ts';
 import { createSingleConstructorSystem } from './helpers.ts';
 
+fc.configureGlobal({ seed: 2026 });
+
 const partsLeading = new Set<Fixity>(['none', 'prefix']);
 const allFixities: ReadonlyArray<Fixity> = ['none', 'prefix', 'infix', 'postfix'];
 const texPartArbitrary = fc.stringMatching(/^[a-zA-Z0-9\\+!=()]{1,4}$/);

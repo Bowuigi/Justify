@@ -18,6 +18,8 @@ import {
   ref,
 } from './fixtures.ts';
 
+fc.configureGlobal({ seed: 2026 });
+
 const system = makeValueSystem({ check: makeRelation() });
 
 function nestDrvSucc(depth: number, leaf: DerivationTerm): DerivationTerm {

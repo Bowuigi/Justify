@@ -5,6 +5,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { tryQuery } from '../lib/try.ts';
 
+fc.configureGlobal({ seed: 2026 });
+
 const performed = vi.hoisted(() => ({ performQuery: vi.fn() }));
 
 vi.mock('@justify/inferencer', async importOriginal => {

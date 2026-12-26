@@ -10,6 +10,8 @@ import {
 } from '../extensions.ts';
 import type { Block, Extension, SystemBlocks } from '../mod.ts';
 
+fc.configureGlobal({ seed: 2026 });
+
 function makeBlock(language: string, scope: Array<string>, contents: string): Block {
   return { type: 'block', language, scope, contents };
 }

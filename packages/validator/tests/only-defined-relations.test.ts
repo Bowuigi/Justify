@@ -13,6 +13,8 @@ import {
   validIdArb,
 } from './fixtures.ts';
 
+fc.configureGlobal({ seed: 2026 });
+
 // Exclude 'constructor' because only-defined-relations.ts uses `in` instead of `Object.hasOwn`.
 const missingRelArb = validIdArb.filter(
   id => id !== 'alpha' && id !== 'beta' && id !== 'constructor' && !id.startsWith('prim_'),

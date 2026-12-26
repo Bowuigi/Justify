@@ -14,6 +14,8 @@ import {
   varArb,
 } from './helpers.ts';
 
+fc.configureGlobal({ seed: 2026 });
+
 function captureError(callback: () => unknown): unknown {
   try {
     callback();

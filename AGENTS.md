@@ -9,10 +9,9 @@ Node runs the `.ts` files directly with type stripping. All imports use explicit
 ## Toolchain
 
 - Node v24+ runs TS natively. Run the CLI with `npx @justify/cli ...`.
-- Format: `npm run fmt`, `npm run fmt:check`.
-- Lint and typecheck: `npm run lint`. oxlint is type-aware through `typeAware` and `typeCheck`. There is no separate tsc step. `npm run lint:fix` is available.
+- `oxlint` is type-aware through `typeAware` and `typeCheck`; there is no separate `tsc` step.
 - The pre-commit hook (husky, then lint-staged) runs `oxlint` and `oxfmt` on staged files.
-- Run `npm run lint` first. Then run `npm run fmt`.
+- Run `npm run lint` before `npm run fmt`.
 
 ## Codegen
 
@@ -24,7 +23,7 @@ Node runs the `.ts` files directly with type stripping. All imports use explicit
 
 The generated output is committed. Do not edit it by hand, and skip `*/codegen/*` during code review (review the hand-written sources instead). After you edit a JTD schema, Peggy grammar, or validator module, run `npm run codegen`.
 
-Prerequisites on PATH: `jtd-codegen` (from the jtd-codegen GitHub releases) and `awk`.
+Prerequisites on PATH: `jtd-codegen` (`v0.4.1`, from the jtd-codegen GitHub releases) and `awk`.
 
 ## Layout
 

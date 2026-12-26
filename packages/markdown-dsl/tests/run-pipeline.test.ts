@@ -1,21 +1,11 @@
 import { fc, it } from '@fast-check/vitest';
+import type { Diagnostic } from '@justify/core';
 import { validateSystem } from '@justify/validator';
 import { describe, expect } from 'vitest';
 
-import {
-  metadataExtension,
-  relationMetaExtension,
-  relationRuleExtension,
-  syntaxExtension,
-} from '../extensions.ts';
+import { metadataExtension } from '../extensions.ts';
 import { runPipeline, type Extension } from '../mod.ts';
-
-const standardExtensions: Array<Extension> = [
-  metadataExtension,
-  syntaxExtension,
-  relationMetaExtension,
-  relationRuleExtension,
-];
+import { extract } from './helpers.ts';
 
 const NATURAL_NUMBERS = String.raw`---
 description: Starter System, natural numbers
@@ -84,13 +74,28 @@ const markdownChunk = fc.oneof(
 
 const markdownArbitrary = fc.array(markdownChunk).map(chunks => chunks.join('\n'));
 
+function captureScope(markdown: string): {
+  diagnostics: Array<Diagnostic>;
+  scope: Array<string>;
+} {
+  let scope: Array<string> = [];
+  const spyExtension: Extension = {
+    handledLanguages: ['spy'],
+    call(input) {
+      ({ scope } = input);
+      return [];
+    },
+  };
+  const { diagnostics } = runPipeline(markdown, 'heading.jtf.md', [
+    metadataExtension,
+    spyExtension,
+  ]);
+  return { diagnostics, scope };
+}
+
 describe('runPipeline extraction', () => {
   it('should extract a valid system and normalize heading case and whitespace', () => {
-    const { extracted, diagnostics } = runPipeline(
-      NATURAL_NUMBERS,
-      'nat.jtf.md',
-      standardExtensions,
-    );
+    const { extracted, diagnostics } = extract(NATURAL_NUMBERS, 'nat.jtf.md');
 
     expect(diagnostics).toEqual([]);
     expect(extracted.description).toBe('Starter System, natural numbers');
@@ -122,43 +127,21 @@ describe('runPipeline extraction', () => {
 describe('runPipeline heading scope', () => {
   it('should start with an empty scope when a depth-2 heading appears before depth-1', () => {
     const markdown = '---\ndescription: Test\n---\n\n## Only\n\n~~~jtf-spy\nx\n~~~\n';
-    let capturedScope: Array<string> = [];
-    const spyExtension: Extension = {
-      handledLanguages: ['spy'],
-      call(input) {
-        capturedScope = input.scope;
-        return [];
-      },
-    };
 
-    const { diagnostics } = runPipeline(markdown, 'heading.jtf.md', [
-      metadataExtension,
-      spyExtension,
-    ]);
+    const { diagnostics, scope } = captureScope(markdown);
 
     expect(diagnostics).toEqual([]);
-    expect(capturedScope).toEqual(['only']);
+    expect(scope).toEqual(['only']);
   });
 
   it('should trim leading and trailing whitespace decoded from heading entities', () => {
     const markdown =
       '---\ndescription: Test\n---\n\n# &#32;Relations&#32;\n\n## &#32;MyRel&#32;\n\n~~~jtf-spy\nx\n~~~\n';
-    let capturedScope: Array<string> = [];
-    const spyExtension: Extension = {
-      handledLanguages: ['spy'],
-      call(input) {
-        capturedScope = input.scope;
-        return [];
-      },
-    };
 
-    const { diagnostics } = runPipeline(markdown, 'heading.jtf.md', [
-      metadataExtension,
-      spyExtension,
-    ]);
+    const { diagnostics, scope } = captureScope(markdown);
 
     expect(diagnostics).toEqual([]);
-    expect(capturedScope).toEqual(['relations', 'myrel']);
+    expect(scope).toEqual(['relations', 'myrel']);
   });
 });
 
@@ -166,7 +149,7 @@ describe('runPipeline diagnostics', () => {
   it('should report missing metadata when a document has no YAML frontmatter', () => {
     const markdown = '# Syntax\n\nSome text without frontmatter.\n';
 
-    const { extracted, diagnostics } = runPipeline(markdown, 'empty.jtf.md', standardExtensions);
+    const { extracted, diagnostics } = extract(markdown, 'empty.jtf.md');
 
     expect(extracted.description).toBe('');
     expect(diagnostics).toEqual([
@@ -183,7 +166,7 @@ describe('runPipeline diagnostics', () => {
   it('should attach the frontmatter line span and preserve extension relatedLocations', () => {
     const markdown = '---\ndescription: 123\n---\n';
 
-    const { diagnostics } = runPipeline(markdown, 'bad-meta.jtf.md', standardExtensions);
+    const { diagnostics } = extract(markdown, 'bad-meta.jtf.md');
 
     expect(diagnostics).toEqual([
       {
@@ -204,7 +187,7 @@ describe('runPipeline block diagnostics', () => {
   it('should report an unknown extension language with the code block line span', () => {
     const markdown = '---\ndescription: Test\n---\n\n~~~jtf-custom\nhello\n~~~\n';
 
-    const { diagnostics } = runPipeline(markdown, 'unknown.jtf.md', standardExtensions);
+    const { diagnostics } = extract(markdown, 'unknown.jtf.md');
 
     expect(diagnostics).toEqual([
       {
@@ -245,7 +228,7 @@ describe('runPipeline extension errors and invariants', () => {
   });
 
   it.prop([markdownArbitrary])('should never throw on arbitrary markdown input', markdown => {
-    const result = runPipeline(markdown, 'fuzz.jtf.md', standardExtensions);
+    const result = extract(markdown, 'fuzz.jtf.md');
 
     expect(typeof result.extracted.description).toBe('string');
     for (const diagnostic of result.diagnostics) {

@@ -2,48 +2,18 @@ import type { System, Term } from '@justify/core';
 import { validateSystem } from '@justify/validator';
 import { describe, expect, it } from 'vitest';
 
-import {
-  metadataExtension,
-  relationMetaExtension,
-  relationRuleExtension,
-  syntaxExtension,
-} from '../extensions.ts';
-import { runPipeline, type Extension } from '../mod.ts';
+import { extract } from './helpers.ts';
 
-const extensions: Array<Extension> = [
-  metadataExtension,
-  syntaxExtension,
-  relationMetaExtension,
-  relationRuleExtension,
-];
-
-const BASE_SAMPLE = String.raw`---
-description: Test system
----
-
-# Syntax
-
-## Term
-
-~~~jtf-syntax
-desc: Term
-suggest: [e]
-grammar:
-  - name: lambda
+const LAMBDA_GRAMMAR = String.raw`  - name: lambda
     desc: Lambda
     is: '( x : t )\Rightarrow e'
     where:
       x: literal
       t: type
       e: term
-  - name: var
-    desc: Variable
-    is: x
-    where:
-      x: literal
-~~~
+`;
 
-## Type
+const TYPE_AND_EVAL = String.raw`## Type
 
 ~~~jtf-syntax
 desc: Type
@@ -67,78 +37,11 @@ is: e_1 \Rightarrow e_2
 where:
   e_1: term
   e_2: term
-~~~
+~~~`;
 
-~~~jtf-rule
-? x, t, e, e_1, e_2
-prim_neq e_1 __PRIM_NEQ_ARGUMENT__
-------------------- [Test] test
-eval e_1 e_2
-~~~
-`;
-
-const OUTSIDE_SAMPLE = String.raw`---
-description: Test system
----
-
-# Syntax
-
-## Term
-
-~~~jtf-syntax
-desc: Term
-suggest: [e]
-grammar:
-  - name: var
-    desc: Variable
-    is: x
-    where:
-      x: literal
-~~~
-
-## Type
-
-~~~jtf-syntax
-desc: Type
-suggest: [t]
-grammar:
-  - name: arrow
-    desc: Arrow
-    is: '( t_1 )\Rightarrow t_2'
-    where:
-      t_1: type
-      t_2: type
-~~~
-
-# Relations
-
-## Eval
-
-~~~jtf-relation
-desc: Eval
-is: e_1 \Rightarrow e_2
-where:
-  e_1: term
-  e_2: term
-~~~
-
-~~~jtf-rule
-? x, t, e_2
-------------------- [Test] test
-eval __CONCLUSION_TERM__ e_2
-~~~
-`;
-
-function sample(primNeqArgument: string): string {
-  return BASE_SAMPLE.replace('__PRIM_NEQ_ARGUMENT__', primNeqArgument);
-}
-
-function outsideSample(conclusionTerm: string): string {
-  return OUTSIDE_SAMPLE.replace('__CONCLUSION_TERM__', conclusionTerm);
-}
-
-function extract(markdown: string): ReturnType<typeof runPipeline> {
-  return runPipeline(markdown, '<test>', extensions);
+function evalSample(includeLambda: boolean, rule: string): string {
+  const lambda = includeLambda ? LAMBDA_GRAMMAR : '';
+  return `---\ndescription: Test system\n---\n\n# Syntax\n\n## Term\n\n~~~jtf-syntax\ndesc: Term\nsuggest: [e]\ngrammar:\n${lambda}  - name: var\n    desc: Variable\n    is: x\n    where:\n      x: literal\n~~~\n\n${TYPE_AND_EVAL}\n\n~~~jtf-rule\n${rule}\n~~~\n`;
 }
 
 function primNeqTerm(system: System): Term {
@@ -160,7 +63,10 @@ function patternFrom(system: System): string {
 
 describe('runPipeline prim_neq syntax category annotations', () => {
   it('should use the explicit category of a prim_neq constructor', () => {
-    const markdown = sample('(term/lambda x t e)');
+    const markdown = evalSample(
+      true,
+      '? x, t, e, e_1, e_2\nprim_neq e_1 (term/lambda x t e)\n------------------- [Test] test\neval e_1 e_2',
+    );
 
     const { extracted, diagnostics } = extract(markdown);
 
@@ -179,7 +85,10 @@ describe('runPipeline prim_neq syntax category annotations', () => {
   });
 
   it('should emit <unknown> for an unannotated prim_neq constructor', () => {
-    const markdown = sample('(lambda x t e)');
+    const markdown = evalSample(
+      true,
+      '? x, t, e, e_1, e_2\nprim_neq e_1 (lambda x t e)\n------------------- [Test] test\neval e_1 e_2',
+    );
 
     const { extracted, diagnostics } = extract(markdown);
 
@@ -202,7 +111,10 @@ describe('runPipeline prim_neq syntax category annotations', () => {
 
 describe('runPipeline conclusion syntax category annotations', () => {
   it('should honor a defined category annotation outside prim_neq', () => {
-    const markdown = outsideSample('(type/arrow x t)');
+    const markdown = evalSample(
+      false,
+      '? x, t, e_2\n------------------- [Test] test\neval (type/arrow x t) e_2',
+    );
 
     const { extracted, diagnostics } = extract(markdown);
 
@@ -212,7 +124,10 @@ describe('runPipeline conclusion syntax category annotations', () => {
   });
 
   it('should preserve an undefined category annotation outside prim_neq', () => {
-    const markdown = outsideSample('(missing/arrow x t)');
+    const markdown = evalSample(
+      false,
+      '? x, t, e_2\n------------------- [Test] test\neval (missing/arrow x t) e_2',
+    );
 
     const { extracted, diagnostics } = extract(markdown);
 

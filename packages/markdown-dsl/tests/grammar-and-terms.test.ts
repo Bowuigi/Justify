@@ -1,19 +1,43 @@
-import { describe, expect, it } from 'vitest';
+import { fc, it } from '@fast-check/vitest';
+import { describe, expect } from 'vitest';
 
-import {
-  metadataExtension,
-  relationMetaExtension,
-  relationRuleExtension,
-  syntaxExtension,
-} from '../extensions.ts';
-import { runPipeline, type Extension } from '../mod.ts';
+import { extract } from './helpers.ts';
 
-const standardExtensions: Array<Extension> = [
-  metadataExtension,
-  syntaxExtension,
-  relationMetaExtension,
-  relationRuleExtension,
-];
+function argNames(count: number): Array<string> {
+  return Array.from({ length: count }, (_, index) => `a${index}`);
+}
+
+function whereLines(ids: Array<string>, aliasFirst = false): string {
+  return ids
+    .map((id, index) => `      ${id}: item${aliasFirst && index === 0 ? ' as x' : ''}`)
+    .join('\n');
+}
+
+function expectedArgs(
+  ids: Array<string>,
+  aliasFirst = false,
+): Array<{ id: string; tex: string; from: string }> {
+  return ids.map((id, index) => ({
+    id,
+    tex: aliasFirst && index === 0 ? 'x' : id,
+    from: 'item',
+  }));
+}
+
+function extractGrammarEntry(is: string, where?: string): unknown {
+  const whereBlock = where === undefined ? '' : `\n    where:\n${where}`;
+  const markdown = `---\ndescription: Grammar test\n---\n\n# Syntax\n\n## Item\n\n~~~jtf-syntax\ndesc: Item\nsuggest: [x]\ngrammar:\n  - name: op\n    desc: Op\n    is: '${is}'${whereBlock}\n~~~\n`;
+  const { extracted, diagnostics } = extract(markdown);
+  expect(diagnostics).toEqual([]);
+  return extracted.syntax.item?.grammar[0];
+}
+
+function ruleSystem(syntaxSection: string, heading: string, relBody: string, rule: string): string {
+  return `---\ndescription: Rule test\n---\n\n${syntaxSection}# Relations\n\n${heading}\n\n~~~jtf-relation\ndesc: Rel\n${relBody}\n~~~\n\n~~~jtf-rule\n${rule}\n~~~\n`;
+}
+
+const opArb = fc.constantFrom('+', '-', '*', '!', '(', ')');
+const opsArb = fc.array(opArb, { minLength: 1, size: '-1' });
 
 const NESTED_INFERENCE_SYSTEM = String.raw`---
 description: Nested inference
@@ -71,11 +95,8 @@ eval (lambda x (unit) e) e
 ~~~
 `;
 
-const UNKNOWN_CONSTRUCTOR_SYSTEM = String.raw`---
-description: Fallback inference
----
-
-# Syntax
+const UNKNOWN_CONSTRUCTOR_SYSTEM = ruleSystem(
+  String.raw`# Syntax
 
 ## Term
 
@@ -88,206 +109,137 @@ grammar:
     is: 'a'
 ~~~
 
-# Relations
+`,
+  '## Eval',
+  'is: e\nwhere:\n  e: term',
+  '------------------- [Test] test\neval (unknown (atom))',
+);
 
-## Eval
+const SHORT_CONCLUSION_SYSTEM = ruleSystem(
+  '',
+  '## Eval',
+  'is: e_1 \\Rightarrow e_2\nwhere:\n  e_1: term\n  e_2: term',
+  '? e\n------------------- [Short] short\neval e',
+);
 
-~~~jtf-relation
-desc: Eval
-is: e
-where:
-  e: term
-~~~
+describe('runPipeline none and infix fixity inference', () => {
+  it.prop([opsArb], { numRuns: 15 })(
+    'should infer none fixity when there are no arguments',
+    ops => {
+      const entry = extractGrammarEntry(ops.join(' '));
 
-~~~jtf-rule
-------------------- [Test] test
-eval (unknown (atom))
-~~~
-`;
+      expect(entry).toMatchObject({ fixity: 'none', tex_parts: ops, arguments: [] });
+    },
+  );
 
-const SHORT_CONCLUSION_SYSTEM = String.raw`---
-description: Short conclusion
----
+  it.each([1, 2, 3, 4])(
+    'should infer none fixity when there are %i arguments and no tex parts',
+    count => {
+      const ids = argNames(count);
 
-# Relations
+      const entry = extractGrammarEntry(ids.join(' '), whereLines(ids));
 
-## Eval
+      expect(entry).toMatchObject({
+        fixity: 'none',
+        tex_parts: [],
+        arguments: expectedArgs(ids),
+      });
+    },
+  );
 
-~~~jtf-relation
-desc: Eval
-is: e_1 \Rightarrow e_2
-where:
-  e_1: term
-  e_2: term
-~~~
+  it.prop([opsArb], { numRuns: 15 })(
+    'should infer infix fixity when arguments exceed tex parts by one',
+    ops => {
+      const ids = argNames(ops.length + 1);
+      const is = ids
+        .flatMap((id, index) => (index < ops.length ? [id, ops[index]!] : [id]))
+        .join(' ');
 
-~~~jtf-rule
-? e
-------------------- [Short] short
-eval e
-~~~
-`;
+      const entry = extractGrammarEntry(is, whereLines(ids, true));
 
-const UNDEFINED_RELATION_SYSTEM = String.raw`---
-description: Missing relation
----
-
-# Relations
-
-## Ghost
-
-~~~jtf-rule
-? e
-------------------- [Ghost] ghost
-ghost e
-~~~
-`;
-
-function syntaxSystem(grammarYaml: string): string {
-  return `---\ndescription: Grammar test\n---\n\n# Syntax\n\n## Item\n\n~~~jtf-syntax\ndesc: Item\nsuggest: [x]\ngrammar:\n${grammarYaml}\n~~~\n`;
-}
-
-function extract(markdown: string): ReturnType<typeof runPipeline> {
-  return runPipeline(markdown, '<test>', standardExtensions);
-}
-
-describe('runPipeline fixity inference', () => {
-  it('should infer none fixity when there are no arguments', () => {
-    const markdown = syntaxSystem("  - name: zero\n    desc: Zero\n    is: '0'");
-
-    const { extracted, diagnostics } = extract(markdown);
-
-    expect(diagnostics).toEqual([]);
-    expect(extracted.syntax.item?.grammar[0]).toMatchObject({
-      fixity: 'none',
-      tex_parts: ['0'],
-      arguments: [],
-    });
-  });
-
-  it('should infer none fixity when there are no tex parts', () => {
-    const markdown = syntaxSystem(
-      '  - name: var\n    desc: Variable\n    is: x\n    where:\n      x: literal',
-    );
-
-    const { extracted, diagnostics } = extract(markdown);
-
-    expect(diagnostics).toEqual([]);
-    expect(extracted.syntax.item?.grammar[0]).toMatchObject({
-      fixity: 'none',
-      tex_parts: [],
-      arguments: [{ id: 'x', tex: 'x', from: 'literal' }],
-    });
-  });
-
-  it('should infer infix fixity when arguments exceed tex parts by one', () => {
-    const markdown = syntaxSystem(
-      '  - name: plus\n    desc: Plus\n    is: a + b\n    where:\n      a: item as x\n      b: item',
-    );
-
-    const { extracted, diagnostics } = extract(markdown);
-
-    expect(diagnostics).toEqual([]);
-    expect(extracted.syntax.item?.grammar[0]).toMatchObject({
-      fixity: 'infix',
-      tex_parts: ['+'],
-      arguments: [
-        { id: 'a', tex: 'x', from: 'item' },
-        { id: 'b', tex: 'b', from: 'item' },
-      ],
-    });
-  });
+      expect(entry).toMatchObject({
+        fixity: 'infix',
+        tex_parts: ops,
+        arguments: expectedArgs(ids, true),
+      });
+    },
+  );
 });
 
-describe('runPipeline prefix, postfix, and unbalanced fixity', () => {
-  it('should infer prefix fixity when tex parts appear before equal arguments', () => {
-    const markdown = syntaxSystem(
-      "  - name: neg\n    desc: Negate\n    is: '- a'\n    where:\n      a: item",
-    );
+describe('runPipeline prefix, postfix, and unbalanced fixity inference', () => {
+  it.prop([opsArb], { numRuns: 15 })(
+    'should infer prefix fixity when tex parts precede equal arguments',
+    ops => {
+      const ids = argNames(ops.length);
 
-    const { extracted, diagnostics } = extract(markdown);
+      const entry = extractGrammarEntry([...ops, ...ids].join(' '), whereLines(ids));
 
-    expect(diagnostics).toEqual([]);
-    expect(extracted.syntax.item?.grammar[0]).toMatchObject({
-      fixity: 'prefix',
-      tex_parts: ['-'],
-      arguments: [{ id: 'a', tex: 'a', from: 'item' }],
-    });
-  });
+      expect(entry).toMatchObject({
+        fixity: 'prefix',
+        tex_parts: ops,
+        arguments: expectedArgs(ids),
+      });
+    },
+  );
 
-  it('should infer postfix fixity when arguments appear before equal tex parts', () => {
-    const markdown = syntaxSystem(
-      '  - name: fact\n    desc: Factorial\n    is: n !\n    where:\n      n: item',
-    );
+  it.prop([opsArb], { numRuns: 15 })(
+    'should infer postfix fixity when arguments precede equal tex parts',
+    ops => {
+      const ids = argNames(ops.length);
 
-    const { extracted, diagnostics } = extract(markdown);
+      const entry = extractGrammarEntry([...ids, ...ops].join(' '), whereLines(ids));
 
-    expect(diagnostics).toEqual([]);
-    expect(extracted.syntax.item?.grammar[0]).toMatchObject({
-      fixity: 'postfix',
-      tex_parts: ['!'],
-      arguments: [{ id: 'n', tex: 'n', from: 'item' }],
-    });
-  });
+      expect(entry).toMatchObject({
+        fixity: 'postfix',
+        tex_parts: ops,
+        arguments: expectedArgs(ids),
+      });
+    },
+  );
 
-  it('should infer none fixity when tex parts exceed arguments', () => {
-    const markdown = syntaxSystem(
-      "  - name: parens\n    desc: Grouped\n    is: '( x )'\n    where:\n      x: item",
-    );
+  it.prop([opsArb], { numRuns: 15 })(
+    'should infer none fixity when tex parts exceed arguments',
+    ops => {
+      const ids = argNames(ops.length);
+      const texParts = [...ops, ')'];
 
-    const { extracted, diagnostics } = extract(markdown);
+      const entry = extractGrammarEntry([...texParts, ...ids].join(' '), whereLines(ids));
 
-    expect(diagnostics).toEqual([]);
-    expect(extracted.syntax.item?.grammar[0]).toMatchObject({
-      fixity: 'none',
-      tex_parts: ['(', ')'],
-      arguments: [{ id: 'x', tex: 'x', from: 'item' }],
-    });
-  });
+      expect(entry).toMatchObject({
+        fixity: 'none',
+        tex_parts: texParts,
+        arguments: expectedArgs(ids),
+      });
+    },
+  );
 });
 
 describe('runPipeline grammar part classification', () => {
-  it('should treat lowercase words missing from where as tex parts', () => {
-    const markdown = syntaxSystem(
-      '  - name: labeled\n    desc: Labeled\n    is: foo x\n    where:\n      x: item',
-    );
-
-    const { extracted, diagnostics } = extract(markdown);
-
-    expect(diagnostics).toEqual([]);
-    expect(extracted.syntax.item?.grammar[0]).toMatchObject({
-      fixity: 'prefix',
-      tex_parts: ['foo'],
-      arguments: [{ id: 'x', tex: 'x', from: 'item' }],
-    });
-  });
-
-  it('should treat non-matching tokens as tex parts even if listed in where', () => {
-    const markdown = syntaxSystem(
-      "  - name: decorated\n    desc: Decorated\n    is: 'Ax x!'\n    where:\n      Ax: item\n      'x!': item",
-    );
-
-    const { extracted, diagnostics } = extract(markdown);
-
-    expect(diagnostics).toEqual([]);
-    expect(extracted.syntax.item?.grammar[0]).toMatchObject({
-      fixity: 'none',
-      tex_parts: ['Ax', 'x!'],
-      arguments: [],
-    });
-  });
-
-  it('should keep a lowercase constructor name as a tex part when where is omitted', () => {
-    const markdown = syntaxSystem('  - name: unit\n    desc: Unit\n    is: unit');
-
-    const { extracted, diagnostics } = extract(markdown);
-
-    expect(diagnostics).toEqual([]);
-    expect(extracted.syntax.item?.grammar[0]).toMatchObject({
-      fixity: 'none',
-      tex_parts: ['unit'],
-      arguments: [],
-    });
+  it.each([
+    [
+      'lowercase words missing from where',
+      'foo x',
+      '      x: item',
+      {
+        fixity: 'prefix',
+        tex_parts: ['foo'],
+        arguments: [{ id: 'x', tex: 'x', from: 'item' }],
+      },
+    ],
+    [
+      'non-matching tokens even if listed in where',
+      'Ax x!',
+      "      Ax: item\n      'x!': item",
+      { fixity: 'none', tex_parts: ['Ax', 'x!'], arguments: [] },
+    ],
+    [
+      'lowercase constructor names when where is omitted',
+      'unit',
+      undefined,
+      { fixity: 'none', tex_parts: ['unit'], arguments: [] },
+    ],
+  ])('should treat %s as tex parts', (_label, is, where, expected) => {
+    expect(extractGrammarEntry(is, where)).toMatchObject(expected);
   });
 });
 
@@ -330,7 +282,10 @@ describe('runPipeline term conversion and rule resolution', () => {
   });
 
   it('should ignore rules declared under an undefined relation', () => {
-    const { extracted, diagnostics } = extract(UNDEFINED_RELATION_SYSTEM);
+    const markdown =
+      '---\ndescription: Missing relation\n---\n\n# Relations\n\n## Ghost\n\n~~~jtf-rule\n? e\n------------------- [Ghost] ghost\nghost e\n~~~\n';
+
+    const { extracted, diagnostics } = extract(markdown);
 
     expect(diagnostics).toEqual([]);
     expect(extracted.relations).toEqual({});

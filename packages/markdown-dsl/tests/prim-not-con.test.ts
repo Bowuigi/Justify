@@ -2,20 +2,7 @@ import type { Term } from '@justify/core';
 import { validateSystem } from '@justify/validator';
 import { describe, expect, it } from 'vitest';
 
-import {
-  metadataExtension,
-  relationMetaExtension,
-  relationRuleExtension,
-  syntaxExtension,
-} from '../extensions.ts';
-import { runPipeline, type Extension } from '../mod.ts';
-
-const extensions: Array<Extension> = [
-  metadataExtension,
-  syntaxExtension,
-  relationMetaExtension,
-  relationRuleExtension,
-];
+import { extract } from './helpers.ts';
 
 const SAMPLE = String.raw`---
 description: Test system
@@ -69,14 +56,6 @@ value e
 ~~~
 `;
 
-function sample(tag: string): string {
-  return SAMPLE.replace('__TAG__', tag);
-}
-
-function extract(markdown: string): ReturnType<typeof runPipeline> {
-  return runPipeline(markdown, '<test>', extensions);
-}
-
 function tagArgument(system: ReturnType<typeof extract>['extracted']): Term {
   const premise = system.relations.value?.rules[0]?.premises[0];
   const term = premise?.args[0];
@@ -88,7 +67,7 @@ function tagArgument(system: ReturnType<typeof extract>['extracted']): Term {
 
 describe('runPipeline prim_not_con tag annotations', () => {
   it('should convert an annotated tag to a nullary constructor', () => {
-    const markdown = sample('(bool/true)');
+    const markdown = SAMPLE.replace('__TAG__', '(bool/true)');
 
     const { extracted, diagnostics } = extract(markdown);
 
@@ -103,7 +82,7 @@ describe('runPipeline prim_not_con tag annotations', () => {
   });
 
   it('should emit <unknown> for an unannotated tag', () => {
-    const markdown = sample('(true)');
+    const markdown = SAMPLE.replace('__TAG__', '(true)');
 
     const { extracted, diagnostics } = extract(markdown);
 

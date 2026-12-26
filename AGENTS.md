@@ -24,7 +24,7 @@ Node runs the `.ts` files directly with type stripping. All imports use explicit
 
 The generated output is committed. Do not edit it by hand, and skip `*/codegen/*` during code review (review the hand-written sources instead). After you edit a JTD schema, Peggy grammar, or validator module, run `npm run codegen`.
 
-Prerequisites on PATH: `jtd-codegen` (from the jtd-codegen npm package), `deno`, and `awk`.
+Prerequisites on PATH: `jtd-codegen` (from the jtd-codegen GitHub releases) and `awk`.
 
 ## Layout
 

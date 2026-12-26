@@ -51,7 +51,7 @@ for input in "${!input_output[@]}"; do
     mv "${tempfile}" "${output}/${schema}-types.d.ts"
 
     echo "--- Generating JSON validator for ${schema} ---"
-    deno x jsr:@bowuigi/jtd-validator-generator "${schema_file}" > "${output}/${schema}-validator.ts"
+    node node_modules/@bowuigi/jtd-validator-generator/src/entrypoint.js "${schema_file}" > "${output}/${schema}-validator.ts"
   done
 
   echo '--- Generating barrel file for types ---'

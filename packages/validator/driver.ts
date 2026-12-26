@@ -1,11 +1,12 @@
-import type {
-  Derivation,
-  DerivationTerm,
-  Query,
-  QueryResult,
-  System,
-  Term,
-  TexMath,
+import {
+  isPrimitiveTagArgument,
+  type Derivation,
+  type DerivationTerm,
+  type Query,
+  type QueryResult,
+  type System,
+  type Term,
+  type TexMath,
 } from '@justify/core';
 
 import * as Fused from './codegen/fused.ts';
@@ -32,6 +33,28 @@ function onTerm(
       break;
     }
   }
+}
+
+interface TermArgumentContext {
+  relation: string;
+  index: number;
+  variables: Record<string, TexMath>;
+  literals: Record<string, TexMath>;
+}
+
+function validateTermArgument(
+  errors: ErrorStack<Fused.PushedError>,
+  path: LocationPath,
+  term: Term,
+  context: TermArgumentContext,
+  system: System,
+): void {
+  if (isPrimitiveTagArgument(context.relation, context.index)) {
+    Fused.onPrimitiveTag(errors, path, term, system);
+    return;
+  }
+
+  onTerm(errors, path, context.variables, context.literals, term, system);
 }
 
 function onDerivationTerm(
@@ -142,22 +165,27 @@ export function validateSystem(system: System): Array<ModuleErrorInfo> {
           system,
         );
         for (const [argIx, arg] of premise.args.entries()) {
-          onTerm(
+          const argPath: LocationPath = [
+            'system',
+            'relations',
+            relId,
+            'rules',
+            rule.rule.id,
+            'premises',
+            premiseIx,
+            'arguments',
+            argIx,
+          ];
+          validateTermArgument(
             errors,
-            [
-              'system',
-              'relations',
-              relId,
-              'rules',
-              rule.rule.id,
-              'premises',
-              premiseIx,
-              'arguments',
-              argIx,
-            ],
-            rule.variables,
-            rule.literals,
+            argPath,
             arg,
+            {
+              relation: premise.relation,
+              index: argIx,
+              variables: rule.variables,
+              literals: rule.literals,
+            },
             system,
           );
         }
@@ -175,7 +203,18 @@ export function validateQuery(query: Query, system: System): Array<ModuleErrorIn
   Fused.onIdentifierMap(errors, ['query', 'variables'], query.variables);
 
   for (const [argIx, arg] of query.args.entries()) {
-    onTerm(errors, ['query', 'args', argIx], query.variables, query.literals, arg, system);
+    validateTermArgument(
+      errors,
+      ['query', 'args', argIx],
+      arg,
+      {
+        relation: query.relation,
+        index: argIx,
+        variables: query.variables,
+        literals: query.literals,
+      },
+      system,
+    );
   }
 
   return errors.map(err => Fused.formatError(err));
@@ -195,6 +234,28 @@ export function validateQueryResult(
         solVarId,
       );
       onDerivationTerm(errors, ['query-result', solIx, 'variables', solVarId], solVarDef, system);
+    }
+    for (const [constraintIx, constraint] of sol.constraints.neq.entries()) {
+      onDerivationTerm(
+        errors,
+        ['query-result', solIx, 'constraints', 'neq', constraintIx, 'a'],
+        constraint.a,
+        system,
+      );
+      onDerivationTerm(
+        errors,
+        ['query-result', solIx, 'constraints', 'neq', constraintIx, 'b'],
+        constraint.b,
+        system,
+      );
+    }
+    for (const [constraintIx, constraint] of sol.constraints.not_con.entries()) {
+      onDerivationTerm(
+        errors,
+        ['query-result', solIx, 'constraints', 'not_con', constraintIx, 'term'],
+        constraint.term,
+        system,
+      );
     }
     if (sol.derivation !== undefined) {
       onDerivation(errors, ['query-result', solIx, 'derivation'], sol.derivation, system);

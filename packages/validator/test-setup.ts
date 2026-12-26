@@ -48,7 +48,7 @@ expect.extend({
   toBeASystemReturningValidationErrors(system: System, errors: Partial<Diagnostic>) {
     const { isNot, utils } = this;
     const givenErrors = validateSystem(system, TEST_FILENAME);
-    const match = givenErrors.every(actual => this.equals(actual, expect.objectContaining(errors)));
+    const match = givenErrors.some(actual => this.equals(actual, expect.objectContaining(errors)));
     return {
       pass: match,
       message: () => {

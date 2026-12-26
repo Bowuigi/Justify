@@ -1,3 +1,4 @@
+import { getPrimitiveRelation } from '@justify/core';
 import type * as T from '@justify/core';
 
 import * as C from '../module-common.ts';
@@ -5,14 +6,42 @@ import * as C from '../module-common.ts';
 export const managedError = 'CAC' as const;
 
 interface MissingArguments extends C.ModuleError<typeof managedError, 'M'> {
-  expectedArgumentIds: Array<string>;
+  expectedArgumentIds: ReadonlyArray<string>;
 }
 
 interface ExtraArguments extends C.ModuleError<typeof managedError, 'E'> {
-  expectedArgumentIds: Array<string>;
+  expectedArgumentIds: ReadonlyArray<string>;
 }
 
-export type PushedError = MissingArguments | ExtraArguments;
+type InvalidConstructorTag = C.ModuleError<typeof managedError, 'T'>;
+
+export type PushedError = MissingArguments | ExtraArguments | InvalidConstructorTag;
+
+function checkArgumentCount(
+  errors: C.ErrorStack<PushedError>,
+  path: C.LocationPath,
+  actualCount: number,
+  expectedArgumentIds: ReadonlyArray<string>,
+  sourceOfTruthLocation: C.SourceOfTruthPath | null,
+): void {
+  if (actualCount < expectedArgumentIds.length) {
+    errors.push({
+      moduleId: 'CAC',
+      id: 'CAC-M',
+      location: path,
+      sourceOfTruthLocation,
+      expectedArgumentIds,
+    });
+  } else if (actualCount > expectedArgumentIds.length) {
+    errors.push({
+      moduleId: 'CAC',
+      id: 'CAC-E',
+      location: path,
+      sourceOfTruthLocation,
+      expectedArgumentIds,
+    });
+  }
+}
 
 export function onTermCon(
   errors: C.ErrorStack<PushedError>,
@@ -27,21 +56,27 @@ export function onTermCon(
   // Error flagged by another module
   if (expectedArgs === undefined) return;
 
-  if (term.args.length < expectedArgs.length) {
+  checkArgumentCount(
+    errors,
+    path,
+    term.args.length,
+    expectedArgs.map(a => a.id),
+    ['system', 'syntax', term.from, term.tag, 'arguments'],
+  );
+}
+
+export function onPrimitiveTag(
+  errors: C.ErrorStack<PushedError>,
+  path: C.LocationPath,
+  term: T.Term,
+  system: T.System,
+): void {
+  if (term.is !== 'con' || term.args.length > 0) {
     errors.push({
       moduleId: 'CAC',
-      id: 'CAC-M',
+      id: 'CAC-T',
       location: path,
-      sourceOfTruthLocation: ['system', 'syntax', term.from, term.tag, 'arguments'],
-      expectedArgumentIds: expectedArgs.map(a => a.id),
-    });
-  } else if (term.args.length > expectedArgs.length) {
-    errors.push({
-      moduleId: 'CAC',
-      id: 'CAC-E',
-      location: path,
-      sourceOfTruthLocation: ['system', 'syntax', term.from, term.tag, 'arguments'],
-      expectedArgumentIds: expectedArgs.map(a => a.id),
+      sourceOfTruthLocation: null,
     });
   }
 }
@@ -52,28 +87,36 @@ export function onPremise(
   premise: T.SystemRelationRulePremise,
   system: T.System,
 ): void {
+  const primitiveArgs = getPrimitiveRelation(premise.relation)?.arguments;
+  if (primitiveArgs !== undefined) {
+    checkArgumentCount(errors, path, premise.args.length, primitiveArgs, null);
+    return;
+  }
+
   const expectedArgs = system.relations[premise.relation]?.arguments;
 
   // Error flagged by another module
   if (expectedArgs === undefined) return;
 
-  if (premise.args.length < expectedArgs.length) {
-    errors.push({
-      moduleId: 'CAC',
-      id: 'CAC-M',
-      location: path,
-      sourceOfTruthLocation: ['system', 'relations', premise.relation, 'arguments'],
-      expectedArgumentIds: expectedArgs.map(a => a.id),
-    });
-  } else if (premise.args.length > expectedArgs.length) {
-    errors.push({
-      moduleId: 'CAC',
-      id: 'CAC-E',
-      location: path,
-      sourceOfTruthLocation: ['system', 'relations', premise.relation, 'arguments'],
-      expectedArgumentIds: expectedArgs.map(a => a.id),
-    });
-  }
+  checkArgumentCount(
+    errors,
+    path,
+    premise.args.length,
+    expectedArgs.map(a => a.id),
+    ['system', 'relations', premise.relation, 'arguments'],
+  );
+}
+
+export function onQuery(
+  errors: C.ErrorStack<PushedError>,
+  path: C.LocationPath,
+  query: T.Query,
+  system: T.System,
+): void {
+  const primitiveArgs = getPrimitiveRelation(query.relation)?.arguments;
+  if (primitiveArgs === undefined) return;
+
+  checkArgumentCount(errors, path, query.args.length, primitiveArgs, null);
 }
 
 export function formatError(err: PushedError): C.ModuleErrorInfo {
@@ -95,6 +138,15 @@ export function formatError(err: PushedError): C.ModuleErrorInfo {
         hints: [
           ['Expected ', ...C.displayIterable('argument', 'arguments', err.expectedArgumentIds)],
         ],
+        location: err.location,
+        sourceOfTruthLocation: err.sourceOfTruthLocation,
+        id: err.id,
+      };
+    }
+    case 'CAC-T': {
+      return {
+        message: ['The tag argument must be a nullary constructor'],
+        hints: [],
         location: err.location,
         sourceOfTruthLocation: err.sourceOfTruthLocation,
         id: err.id,

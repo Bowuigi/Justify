@@ -18,6 +18,7 @@ A QueryResult document is a JSON object with the following top-level keys:
 Each element of `solutions` has:
 
 - `variables`: a map from query metavariable to a resolved term giving that metavariable's final binding in this solution. Only the query's own variables appear here. Other metavariables introduced during solving are internal and MUST NOT surface as keys in this map, even though they may appear inside the derivation.
+- `constraints`: a map from constraint names to arrays of argument objects (each member of the array is a separate constraint), with each element representing one restriction on the solution shape.
 - `derivation`: optional. When present, it is a derivation tree proving the solution.
 
 ## Derivation trees
@@ -28,3 +29,22 @@ A derivation tree is a proof that the relation holds for the given arguments. It
 - `rule`: the identifier of the rule chosen. This rule MUST exist in the corresponding relation declaration.
 - `args`: an ordered array of resolved terms, the relations' arguments. The length of this array MUST match the length of the `arguments` field of the matching relation declaration. If the corresponding syntax category is `"literal"`, the argument MUST either be a `var` or a `lit` term; if it isn't, the argument MUST either be a `con` term or a `var` term.
 - `premises`: an array of derivation trees, one per premise of the rule, that were required for the rule to be satisfied.
+
+## Constraints
+
+A constraint is a restriction on a solution's possible bindings, required for that solution to hold. Constraints are grouped together based on their type, with each type of constraint requiring different arguments:
+
+### `neq` constraint
+
+Asserts that two terms must never be equal for the solution to hold. It has the following arguments:
+
+- `a`: a resolved term, part of the comparison.
+- `b`: a resolved term, part of the comparison.
+
+### `not_con` constraint
+
+Asserts that a term must not use one specific constructor for the solution to hold. A literal, a different constructor, or a constructor from a different syntax category satisfies this constraint. It has the following arguments:
+
+- `from`: the syntax category identifier for the forbidden constructor.
+- `tag`: the tag of the forbidden constructor. This tag MUST exist on the given syntax category.
+- `term`: a resolved term, part of the comparison.

@@ -7,7 +7,9 @@ export type SourceOfTruthPath =
   | ['system', 'syntax', string, string, 'arguments']
   | ['query', 'relation'];
 
-import type { RichText } from '../core/diagnostics.ts';
+import type { RichText } from '@justify/core';
+
+export { builtInRelations, isBuiltInRelation } from '@justify/core';
 
 export type LocationPath =
   | ['system', 'relations', string]
@@ -30,9 +32,12 @@ export type LocationPath =
   | ['query-result', number, 'variables']
   | DTLocationPath;
 
+type DTLocationPathTerms = Array<number | 'premises' | 'arguments'>;
 export type DTLocationPath =
-  | ['query-result', number, 'derivation', ...Array<number | 'premises' | 'arguments'>]
-  | ['query-result', number, 'variables', string, ...Array<number | 'premises' | 'arguments'>];
+  | ['query-result', number, 'derivation', ...DTLocationPathTerms]
+  | ['query-result', number, 'variables', string, ...DTLocationPathTerms]
+  | ['query-result', number, 'constraints', 'neq', number, 'a' | 'b', ...DTLocationPathTerms]
+  | ['query-result', number, 'constraints', 'not_con', number, 'term', ...DTLocationPathTerms];
 
 export interface ErrorStack<T> {
   push: (error: T) => void;

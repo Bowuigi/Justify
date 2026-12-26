@@ -29,6 +29,7 @@ defrel relationName(args...) {
 }
 ```
 */
+// oxlint-disable-next-line max-lines-per-function
 export function toRelationStore(
   system: System,
 ): Record<string, (relArgs: Array<MK.Term>) => MK.Goal> {
@@ -71,5 +72,16 @@ export function toRelationStore(
       ); // delay
     }; // relStore[relName]
   } // for
+
+  relStore.prim_neq = (relArgs: Array<MK.Term>): MK.Goal =>
+    MK.wrapLogs('prim', 'prim_neq', relArgs, MK.neq(relArgs[0]!, relArgs[1]!));
+
+  relStore.prim_not_con = (relArgs: Array<MK.Term>): MK.Goal => {
+    const con = relArgs[0]!;
+    const term = relArgs[1]!;
+    if (con.is !== 'con') throw new Error('Should have been caught by the validator');
+    return MK.wrapLogs('prim', 'prim_not_con', relArgs, MK.notCon(con.from, con.tag, term));
+  };
+
   return relStore;
 }

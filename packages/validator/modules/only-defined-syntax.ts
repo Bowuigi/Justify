@@ -25,11 +25,9 @@ function isPrimitive(id: string): id is 'literal' {
   return id === 'literal';
 }
 
-export function onTermCon(
+function checkConstructor(
   errors: C.ErrorStack<PushedError>,
   path: C.LocationPath,
-  variables: Record<T.Identifier, T.TexMath>,
-  literals: Record<T.Identifier, T.TexMath>,
   term: T.TermCon,
   system: T.System,
 ): void {
@@ -65,6 +63,28 @@ export function onTermCon(
       allConIds: system.syntax[term.from]?.grammar.map(g => g.id) ?? [],
     });
   }
+}
+
+export function onTermCon(
+  errors: C.ErrorStack<PushedError>,
+  path: C.LocationPath,
+  variables: Record<T.Identifier, T.TexMath>,
+  literals: Record<T.Identifier, T.TexMath>,
+  term: T.TermCon,
+  system: T.System,
+): void {
+  checkConstructor(errors, path, term, system);
+}
+
+export function onPrimitiveTag(
+  errors: C.ErrorStack<PushedError>,
+  path: C.LocationPath,
+  term: T.Term,
+  system: T.System,
+): void {
+  if (term.is !== 'con') return;
+
+  checkConstructor(errors, path, term, system);
 }
 
 export function onArgument(

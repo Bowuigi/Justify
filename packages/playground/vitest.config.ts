@@ -4,6 +4,7 @@ export default defineConfig({
   test: {
     name: 'playground',
     environment: 'jsdom',
+    pool: 'vmThreads',
     setupFiles: ['./test-setup.ts'],
   },
 });

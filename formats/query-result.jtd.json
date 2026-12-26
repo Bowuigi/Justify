@@ -45,6 +45,27 @@
         "properties": {
           "variables": {
             "values": { "ref": "derivation-term" }
+          },
+          "constraints": {
+            "properties": {
+              "neq": {
+                "elements": {
+                  "properties": {
+                    "a": { "ref": "derivation-term" },
+                    "b": { "ref": "derivation-term" }
+                  }
+                }
+              },
+              "not_con": {
+                "elements": {
+                  "properties": {
+                    "from": { "ref": "identifier" },
+                    "tag": { "ref": "identifier" },
+                    "term": { "ref": "derivation-term" }
+                  }
+                }
+              }
+            }
           }
         },
         "optionalProperties": {

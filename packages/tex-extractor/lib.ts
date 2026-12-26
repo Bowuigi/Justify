@@ -1,24 +1,20 @@
-import type {
-  Derivation,
-  DerivationTerm,
-  Fixity,
-  System,
-  Term,
-  TexMath,
-  TexMathParts,
+import {
+  builtInRelations,
+  getPrimitiveRelation,
+  isPrimitiveTagArgument,
+  type Derivation,
+  type DerivationTerm,
+  type Fixity,
+  type System,
+  type Term,
+  type TexMath,
+  type TexMathParts,
 } from '@justify/core';
 
-export type TeXNamespace =
-  | 'system'
-  | 'grammar'
-  | 'relation'
-  | 'relationDescription'
-  | 'relationRule'
-  | 'relationRuleset';
+import { commandOf, type TeXNamespace } from './commands.ts';
+import { renderPrimitiveTag } from './primitive-tag.ts';
 
-function snakeToCamel(s: string): string {
-  return s.replaceAll(/_([a-z])/g, (_, letter: string) => letter.toUpperCase());
-}
+export { commandOf, type TeXNamespace } from './commands.ts';
 
 function interleave<T>(arr1: Array<T>, arr2: Array<T>): Array<T> {
   const result: Array<T> = [];
@@ -27,23 +23,6 @@ function interleave<T>(arr1: Array<T>, arr2: Array<T>): Array<T> {
     if (i < arr2.length) result.push(arr2[i]!);
   }
   return result;
-}
-
-export function commandOf(
-  namespace: TeXNamespace,
-  invocation: string,
-  args?: Array<string>,
-): string {
-  const mappings: Record<TeXNamespace, string> = {
-    system: 'y',
-    grammar: 'g',
-    relation: 'r',
-    relationDescription: 'rd',
-    relationRule: 'rr',
-    relationRuleset: 'rrs',
-  };
-  const renderedArgs = args === undefined ? '' : `{${args.join('}{')}}`;
-  return `\\${snakeToCamel(`j${mappings[namespace]}_${invocation}`)}${renderedArgs}`;
 }
 
 export interface TeXScope {
@@ -92,6 +71,10 @@ function renderTerm(
     }
   }
 }
+function ruleLabel(relation: string, ruleTex: string | undefined, fallback: string): string {
+  return getPrimitiveRelation(relation)?.ruleLabel ?? ruleTex ?? fallback;
+}
+
 export function extractDerivationTermTeX(term: DerivationTerm, scope: TeXScope): string {
   switch (term.is) {
     case 'con': {
@@ -122,7 +105,11 @@ export function extractDerivationTeX(
   const conclusion = commandOf(
     'relation',
     derivation.relation,
-    derivation.args.map(term => extractDerivationTermTeX(term, rootScope)),
+    derivation.args.map((term, index) =>
+      isPrimitiveTagArgument(derivation.relation, index)
+        ? renderPrimitiveTag(system, term, extractDerivationTermTeX(term, rootScope))
+        : extractDerivationTermTeX(term, rootScope),
+    ),
   );
 
   const nodeScope = rule
@@ -136,7 +123,7 @@ export function extractDerivationTeX(
     .map(premise => extractDerivationTeX(system, premise, nodeScope))
     .join(String.raw` \qquad `);
 
-  const ruleTex = rule?.rule.tex ?? derivation.rule;
+  const ruleTex = ruleLabel(derivation.relation, rule?.rule.tex, derivation.rule);
 
   return commandOf('system', 'tree', [ruleTex, premises, conclusion]);
 }
@@ -189,17 +176,33 @@ export function extractTeX(system: System): string {
       ),
     ),
     // \jr<relation>{...}{...}... macros
-    relation: mapEntries(system.relations, ([relation, definition]) => [
-      relation,
-      {
-        arguments: definition.arguments.length,
-        definition: renderMixfix(
-          definition.fixity,
-          definition.tex_parts,
-          Array.from({ length: definition.arguments.length }, (_, i) => `#${i + 1}`),
-        ),
-      },
-    ]),
+    relation: [
+      ...builtInRelations.map(relation => {
+        const info = getPrimitiveRelation(relation)!;
+        return [
+          relation,
+          {
+            arguments: info.arguments.length,
+            definition: info.texDefinition,
+          },
+        ] as const;
+      }),
+      ...mapEntries(
+        system.relations,
+        ([relation, definition]) =>
+          [
+            relation,
+            {
+              arguments: definition.arguments.length,
+              definition: renderMixfix(
+                definition.fixity,
+                definition.tex_parts,
+                Array.from({ length: definition.arguments.length }, (_, i) => `#${i + 1}`),
+              ),
+            },
+          ] as const,
+      ),
+    ],
     // \jrd<relation> macros
     relationDescription: mapEntries(system.relations, ([relation, definition]) => [
       relation,
@@ -231,7 +234,11 @@ export function extractTeX(system: System): string {
                 commandOf(
                   'relation',
                   p.relation,
-                  p.args.map(a => renderTerm(a, rule.variables, rule.literals)),
+                  p.args.map((a, index) =>
+                    isPrimitiveTagArgument(p.relation, index)
+                      ? renderPrimitiveTag(system, a, renderTerm(a, rule.variables, rule.literals))
+                      : renderTerm(a, rule.variables, rule.literals),
+                  ),
                 ),
               )
               .join(String.raw` \\ `),

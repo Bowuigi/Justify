@@ -91,6 +91,21 @@ export function onTermCon(
   validIdCheck(errors, path, term.tag);
 }
 
+export function onPrimitiveTag(
+  errors: C.ErrorStack<PushedError>,
+  path: C.LocationPath,
+  term: T.Term,
+  system: T.System,
+): void {
+  if (term.is === 'ref') {
+    validIdCheck(errors, path, term.to);
+    return;
+  }
+
+  validIdCheck(errors, path, term.from);
+  validIdCheck(errors, path, term.tag);
+}
+
 export function onArgument(
   errors: C.ErrorStack<PushedError>,
   path: C.LocationPath,

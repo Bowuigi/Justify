@@ -205,9 +205,13 @@ describe('TryTool solution rendering', () => {
 
     typeQuery(validQueryText);
 
-    const text = screen.getByTestId('try-solution').textContent;
-    expect(text).toContain('x / ');
-    expect(text).toContain(' = ');
+    const solution = screen.getByTestId('try-solution');
+    const text = solution.textContent;
+    const bindingRow = screen.getByText('x', { selector: 'span.font-semibold' }).parentElement!;
+    const separators = [...bindingRow.childNodes]
+      .filter(node => node.nodeType === Node.TEXT_NODE)
+      .map(node => node.textContent);
+    expect(separators).toEqual([' / ', ' = ']);
     expect(text.indexOf('Bindings')).toBeLessThan(text.indexOf('Derivation'));
     expect(screen.queryByText('Previous result')).toBeNull();
     expect(container.querySelector('.katex-error')).toBeNull();

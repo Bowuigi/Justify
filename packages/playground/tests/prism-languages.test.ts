@@ -65,7 +65,7 @@ describe('Prism jtf-rule divider-group', () => {
   });
 
   it('should allow multiple dashes, whitespace, digits, and underscores in rule ids', () => {
-    const [token] = tokensOf('-----\t  [Ind Step]\trule_2a');
+    const [token] = tokensOf('-----\t  [Ind Step]\t  rule_2a');
 
     expect(token).toBeInstanceOf(Prism.Token);
     expect(tokenPairs(insideOf(token!))).toEqual([

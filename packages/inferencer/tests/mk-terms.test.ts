@@ -150,6 +150,15 @@ describe('eq failures and occurs check', () => {
     expect(solutions).toHaveLength(0);
   });
 
+  it('should fail for constructors with different sources and identical tags and args', () => {
+    const left = con('term', 'succ', [lit('a')]);
+    const right = con('other', 'succ', [lit('a')]);
+
+    const solutions = run(1, eq(left, right));
+
+    expect(solutions).toEqual([]);
+  });
+
   it('should fail for an indirect nested recursive binding', () => {
     const x = var_('x', 0);
     const y = var_('y', 1);

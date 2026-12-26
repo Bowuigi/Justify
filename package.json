@@ -5,7 +5,7 @@
   ],
   "type": "module",
   "scripts": {
-    "codegen": "sh scripts/codegen.sh",
+    "codegen": "bash scripts/codegen.sh",
     "fmt": "oxfmt",
     "fmt:check": "oxfmt --check",
     "lint": "oxlint",

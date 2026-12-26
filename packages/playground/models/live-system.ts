@@ -92,7 +92,7 @@ interface InternalSignals {
   editorBuffer: Signal<string>;
   state: Signal<LiveSystemState>;
   verifiedSystem: Signal<System>;
-  texPreamble: Signal<string>;
+  texPreamble: ReadonlySignal<string>;
   outOfDate: Signal<boolean>;
 }
 

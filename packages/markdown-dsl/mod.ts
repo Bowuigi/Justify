@@ -236,7 +236,7 @@ function convertPremises(
         system.relations[call.rel]?.arguments[index] ?? {
           from: '<unknown>',
           id: 'unknown',
-          tex: '\\langle\\text{unknown}\\rangle',
+          tex: String.raw`\langle\text{unknown}\rangle`,
         },
         arg,
       ),

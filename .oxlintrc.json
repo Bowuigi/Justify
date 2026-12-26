@@ -1,6 +1,7 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["typescript", "unicorn", "oxc"],
+  "jsPlugins": ["./scripts/oxlint-plugin.ts"],
   "ignorePatterns": ["**/codegen/**"],
   "options": {
     "reportUnusedDisableDirectives": "warn",
@@ -63,6 +64,7 @@
     "unicorn/no-process-exit": "warn",
 
     "no-underscore-dangle": "error",
+    "justify/no-in-record-lookup": "error",
     "new-cap": ["error", { "capIsNewExceptions": ["CodeJar"] }],
     "typescript/explicit-function-return-type": ["error", { "allowExpressions": true }],
     "typescript/array-type": ["error", { "default": "generic" }],

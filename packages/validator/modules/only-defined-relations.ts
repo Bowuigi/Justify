@@ -47,6 +47,7 @@ export function onQuery(
   query: T.Query,
   system: T.System,
 ): void {
+  // oxlint-disable-next-line justify/no-in-record-lookup
   if (!C.isBuiltInRelation(query.relation) && !(query.relation in system.relations)) {
     errors.push({
       moduleId: 'ODR',
@@ -65,6 +66,7 @@ export function onPremise(
   premise: T.SystemRelationRulePremise,
   system: T.System,
 ): void {
+  // oxlint-disable-next-line justify/no-in-record-lookup
   if (!C.isBuiltInRelation(premise.relation) && !(premise.relation in system.relations)) {
     errors.push({
       moduleId: 'ODR',

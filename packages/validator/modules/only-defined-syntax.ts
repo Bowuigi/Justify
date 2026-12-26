@@ -41,6 +41,7 @@ function checkConstructor(
     });
   }
 
+  // oxlint-disable-next-line justify/no-in-record-lookup
   if (!(term.from in system.syntax) && !isPrimitive(term.from)) {
     errors.push({
       moduleId: 'ODS',
@@ -93,6 +94,7 @@ export function onArgument(
   arg: T.Argument,
   system: T.System,
 ): void {
+  // oxlint-disable-next-line justify/no-in-record-lookup
   if (!(arg.from in system.syntax) && !isPrimitive(arg.from)) {
     errors.push({
       moduleId: 'ODS',

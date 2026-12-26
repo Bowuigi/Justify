@@ -28,7 +28,7 @@ describe('systemFromJSONString', () => {
   it('should report a json-parsing diagnostic for invalid JSON syntax', () => {
     const result = systemFromJSONString('broken.json', '{not valid json');
 
-    expectInvalidSyntaxDiagnostic(result, 'broken.json');
+    expectInvalidSyntaxDiagnostic(result, 'broken.json', "Expected property name or '}'");
   });
 
   it('should report empty hints and empty relatedLocations for a non-object root', () => {
@@ -115,7 +115,7 @@ describe('queryFromJSONString', () => {
   it('should report a json-parsing diagnostic for invalid JSON syntax', () => {
     const result = queryFromJSONString('broken-query.json', '[');
 
-    expectInvalidSyntaxDiagnostic(result, 'broken-query.json');
+    expectInvalidSyntaxDiagnostic(result, 'broken-query.json', 'Unexpected end of JSON input');
   });
 
   it.prop([fc.string(), fc.jsonValue()])(
@@ -169,7 +169,7 @@ describe('queryResultFromJSONString', () => {
   it('should report a json-parsing diagnostic for invalid JSON syntax', () => {
     const result = queryResultFromJSONString('broken-result.json', '');
 
-    expectInvalidSyntaxDiagnostic(result, 'broken-result.json');
+    expectInvalidSyntaxDiagnostic(result, 'broken-result.json', 'Unexpected end of JSON input');
   });
 
   it('should report empty hints and non-empty path for a missing nested required property', () => {

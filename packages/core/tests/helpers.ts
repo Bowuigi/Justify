@@ -65,15 +65,18 @@ export function missingPropertyDiagnostic(
   };
 }
 
-export function expectInvalidSyntaxDiagnostic(result: LoadResult<unknown>, filename: string): void {
-  expect(result.success).toBe(false);
+export function expectInvalidSyntaxDiagnostic(
+  result: LoadResult<unknown>,
+  filename: string,
+  expectedMessage: string,
+): void {
   expect(result).toEqual({
     success: false,
     diagnostics: [
       {
         origin: 'json-parsing',
         source: filename,
-        message: [expect.stringMatching(/\S/)],
+        message: [expect.stringContaining(expectedMessage)],
         hints: [],
         relatedLocations: [],
       },

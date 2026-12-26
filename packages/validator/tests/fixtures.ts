@@ -1,3 +1,4 @@
+import { fc } from '@fast-check/vitest';
 import type {
   Derivation,
   DerivationTerm,
@@ -200,3 +201,17 @@ export function invalidIdDiagnostic(
     location,
   );
 }
+
+export function repeatZero(count: number): Array<Term> {
+  return Array.from({ length: count }, () => zeroTerm);
+}
+
+export const validIdArb: fc.Arbitrary<string> = fc.stringMatching(/^[a-z][a-z0-9_]{0,12}$/);
+
+export const invalidIdArb: fc.Arbitrary<string> = fc.oneof(
+  fc.constant(''),
+  fc.stringMatching(/^[A-Z][a-z0-9_]{0,6}$/),
+  fc.stringMatching(/^[0-9][a-z0-9_]{0,6}$/),
+  fc.stringMatching(/^_[a-z0-9_]{0,6}$/),
+  fc.stringMatching(/^[a-z][a-z0-9_]{0,5}[-! A-Z][a-z0-9_]{0,3}$/),
+);

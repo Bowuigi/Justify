@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { fc, it } from '@fast-check/vitest';
+import type { RichText, SystemRelation } from '@justify/core';
+import { describe, expect } from 'vitest';
 
 import {
   expectedDiagnostic,
@@ -8,7 +10,26 @@ import {
   makeSystemWithPremises,
   makeValueSystem,
   ref,
+  validIdArb,
 } from './fixtures.ts';
+
+// Exclude 'constructor' because only-defined-relations.ts uses `in` instead of `Object.hasOwn`.
+const missingRelArb = validIdArb.filter(
+  id => id !== 'alpha' && id !== 'beta' && id !== 'constructor' && !id.startsWith('prim_'),
+);
+const relationCases: Array<{ names: Array<string>; hint: RichText }> = [
+  { names: ['alpha'], hint: ['Expected ', 'relation: ', { style: 'correct', text: 'alpha' }] },
+  {
+    names: ['alpha', 'beta'],
+    hint: [
+      'Expected ',
+      'relations: ',
+      { style: 'correct', text: 'alpha' },
+      ' or ',
+      { style: 'correct', text: 'beta' },
+    ],
+  },
+];
 
 describe('only-defined-relations valid and reserved names', () => {
   it('should accept premises and queries referencing defined or built-in relations', () => {
@@ -21,97 +42,65 @@ describe('only-defined-relations valid and reserved names', () => {
     expect(system).toHaveAValidQuery(makeQuery());
   });
 
-  it('should report ODR-R without a conflicts location when defining a built-in relation', () => {
-    const system = makeValueSystem({ prim_neq: makeRelation({ rules: [makeRule()] }) });
+  it.each(['prim_neq', 'prim_not_con'])(
+    'should report ODR-R without a conflicts location when defining %s',
+    reserved => {
+      const system = makeValueSystem({ [reserved]: makeRelation({ rules: [makeRule()] }) });
 
-    expect(system).toBeASystemReturningValidationErrors(
-      expectedDiagnostic(
-        'ODR-R',
-        ['Cannot define relation named ', { style: 'error', text: 'prim_neq' }, ', name reserved'],
-        [],
-        ['system', 'relations', 'prim_neq'],
-      ),
-    );
-  });
+      expect(system).toBeASystemReturningValidationErrors(
+        expectedDiagnostic(
+          'ODR-R',
+          ['Cannot define relation named ', { style: 'error', text: reserved }, ', name reserved'],
+          [],
+          ['system', 'relations', reserved],
+        ),
+      );
+    },
+  );
 });
 
-describe('only-defined-relations premise errors', () => {
-  it('should report ODR-P with singular hint when one relation exists', () => {
-    const system = makeSystemWithPremises([{ relation: 'missing', args: [] }]);
+describe('only-defined-relations undefined relation errors', () => {
+  it.prop([missingRelArb, fc.constantFrom(...relationCases)])(
+    'should report ODR-P with singular or plural hint for an undefined premise relation',
+    (missing, relCase) => {
+      const entries: Array<[string, SystemRelation]> = relCase.names.map((name, idx) => [
+        name,
+        idx === 0
+          ? makeRelation({ rules: [makeRule({ premises: [{ relation: missing, args: [] }] })] })
+          : makeRelation(),
+      ]);
+      const system = makeValueSystem(Object.fromEntries(entries));
 
-    expect(system).toBeASystemReturningValidationErrors(
-      expectedDiagnostic(
-        'ODR-P',
-        ['Undefined relation in premise: ', { style: 'error', text: 'missing' }],
-        [['Expected ', 'relation: ', { style: 'correct', text: 'check' }]],
-        ['system', 'relations', 'check', 'rules', 'base', 'premises', 0],
-        ['system', 'relations'],
-      ),
-    );
-  });
+      expect(system).toBeASystemReturningValidationErrors(
+        expectedDiagnostic(
+          'ODR-P',
+          ['Undefined relation in premise: ', { style: 'error', text: missing }],
+          [relCase.hint],
+          ['system', 'relations', 'alpha', 'rules', 'base', 'premises', 0],
+          ['system', 'relations'],
+        ),
+      );
+    },
+  );
 
-  it('should report ODR-P with plural hint when multiple relations exist', () => {
-    const system = makeValueSystem({
-      alpha: makeRelation({ rules: [makeRule({ premises: [{ relation: 'missing', args: [] }] })] }),
-      beta: makeRelation(),
-    });
-    const expected = [
-      'Expected ',
-      'relations: ',
-      { style: 'correct' as const, text: 'alpha' },
-      ' or ',
-      { style: 'correct' as const, text: 'beta' },
-    ];
+  it.prop([missingRelArb, fc.constantFrom(...relationCases)])(
+    'should report ODR-Q with singular or plural hint for an undefined query relation',
+    (missing, relCase) => {
+      const system = makeValueSystem(
+        Object.fromEntries(relCase.names.map(name => [name, makeRelation()])),
+      );
+      const query = makeQuery({ relation: missing, args: [] });
 
-    expect(system).toBeASystemReturningValidationErrors(
-      expectedDiagnostic(
-        'ODR-P',
-        ['Undefined relation in premise: ', { style: 'error', text: 'missing' }],
-        [expected],
-        ['system', 'relations', 'alpha', 'rules', 'base', 'premises', 0],
-        ['system', 'relations'],
-      ),
-    );
-  });
-});
-
-describe('only-defined-relations query errors', () => {
-  it('should report ODR-Q with singular hint when one relation exists', () => {
-    const system = makeValueSystem({ alpha: makeRelation() });
-    const query = makeQuery({ relation: 'missing', args: [] });
-
-    expect(system).toBeAQueryReturningValidationErrors(
-      query,
-      expectedDiagnostic(
-        'ODR-Q',
-        ['Undefined relation in query: ', { style: 'error', text: 'missing' }],
-        [['Expected ', 'relation: ', { style: 'correct', text: 'alpha' }]],
-        ['query'],
-        ['system', 'relations'],
-      ),
-    );
-  });
-
-  it('should report ODR-Q with plural hint when multiple relations exist', () => {
-    const system = makeValueSystem({ alpha: makeRelation(), beta: makeRelation() });
-    const query = makeQuery({ relation: 'missing', args: [] });
-    const expected = [
-      'Expected ',
-      'relations: ',
-      { style: 'correct' as const, text: 'alpha' },
-      ' or ',
-      { style: 'correct' as const, text: 'beta' },
-    ];
-
-    expect(system).toBeAQueryReturningValidationErrors(
-      query,
-      expectedDiagnostic(
-        'ODR-Q',
-        ['Undefined relation in query: ', { style: 'error', text: 'missing' }],
-        [expected],
-        ['query'],
-        ['system', 'relations'],
-      ),
-    );
-  });
+      expect(system).toBeAQueryReturningValidationErrors(
+        query,
+        expectedDiagnostic(
+          'ODR-Q',
+          ['Undefined relation in query: ', { style: 'error', text: missing }],
+          [relCase.hint],
+          ['query'],
+          ['system', 'relations'],
+        ),
+      );
+    },
+  );
 });

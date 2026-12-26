@@ -4,12 +4,14 @@ import { describe, expect } from 'vitest';
 
 import {
   con,
+  invalidIdArb,
   invalidIdDiagnostic,
   makeRelation,
   makeRule,
   makeSystemWithPremises,
   makeValueSystem,
   ref,
+  validIdArb,
 } from './fixtures.ts';
 
 function nestSucc(depth: number, leaf: Term): Term {
@@ -20,7 +22,7 @@ function nestSucc(depth: number, leaf: Term): Term {
   return term;
 }
 
-describe('valid-identifiers formats', () => {
+describe('valid-identifiers valid formats', () => {
   it('should accept identifiers with lowercase letters, digits, and underscores', () => {
     const system = makeValueSystem({
       check_1: makeRelation({
@@ -39,171 +41,7 @@ describe('valid-identifiers formats', () => {
     expect(system).toBeAValidSystem();
   });
 
-  it('should reject an identifier with a valid prefix followed by invalid characters', () => {
-    const system = makeValueSystem({ 'abc-def': makeRelation() });
-
-    expect(system).toBeASystemReturningValidationErrors(
-      invalidIdDiagnostic('abc-def', ['system', 'relations', 'abc-def']),
-    );
-  });
-});
-
-describe('valid-identifiers syntax definitions', () => {
-  it('should report VI-I for an invalid syntax category identifier', () => {
-    const system = makeValueSystem();
-    system.syntax.BadCat = system.syntax.value!;
-    delete system.syntax.value;
-
-    expect(system).toBeASystemReturningValidationErrors(
-      invalidIdDiagnostic('BadCat', ['system', 'syntax', 'BadCat']),
-    );
-  });
-
-  it('should report VI-I for an invalid grammar constructor identifier', () => {
-    const system = makeValueSystem();
-    system.syntax.value!.grammar[0]!.id = 'BadCon';
-
-    expect(system).toBeASystemReturningValidationErrors(
-      invalidIdDiagnostic('BadCon', ['system', 'syntax', 'value', 'grammar', 'BadCon']),
-    );
-  });
-
-  it('should report VI-I for invalid grammar argument category and id', () => {
-    const badFrom = makeValueSystem();
-    badFrom.syntax.value!.grammar[1]!.arguments[0]!.from = 'BadFrom';
-    const badId = makeValueSystem();
-    badId.syntax.value!.grammar[1]!.arguments[0]!.id = 'BadArg';
-    const basePath = ['system', 'syntax', 'value', 'grammar', 'succ', 'arguments'];
-
-    expect(badFrom).toBeASystemReturningValidationErrors(
-      invalidIdDiagnostic('BadFrom', [...basePath, 'pred']),
-    );
-    expect(badId).toBeASystemReturningValidationErrors(
-      invalidIdDiagnostic('BadArg', [...basePath, 'BadArg']),
-    );
-  });
-});
-
-describe('valid-identifiers relation and rule definitions', () => {
-  it('should report VI-I for invalid relation argument category and id', () => {
-    const badFrom = makeValueSystem({
-      check: makeRelation({ arguments: [{ from: 'BadFrom', id: 'item', tex: 'v' }] }),
-    });
-    const badId = makeValueSystem({
-      check: makeRelation({ arguments: [{ from: 'value', id: 'BadArg', tex: 'v' }] }),
-    });
-
-    expect(badFrom).toBeASystemReturningValidationErrors(
-      invalidIdDiagnostic('BadFrom', ['system', 'relations', 'check', 'arguments', 'item']),
-    );
-    expect(badId).toBeASystemReturningValidationErrors(
-      invalidIdDiagnostic('BadArg', ['system', 'relations', 'check', 'arguments', 'BadArg']),
-    );
-  });
-
-  it('should report VI-I for an invalid rule identifier', () => {
-    const system = makeValueSystem({
-      check: makeRelation({ rules: [makeRule({ rule: { id: 'BadRule', tex: 'Bad' } })] }),
-    });
-
-    expect(system).toBeASystemReturningValidationErrors(
-      invalidIdDiagnostic('BadRule', ['system', 'relations', 'check', 'rules', 'BadRule']),
-    );
-  });
-
-  it('should report VI-I for invalid rule literal and variable map keys', () => {
-    const badLit = makeValueSystem({
-      check: makeRelation({ rules: [makeRule({ literals: { BadLit: 'l' } })] }),
-    });
-    const badVar = makeValueSystem({
-      check: makeRelation({ rules: [makeRule({ variables: { BadVar: 'v' } })] }),
-    });
-
-    expect(badLit).toBeASystemReturningValidationErrors(
-      invalidIdDiagnostic('BadLit', ['system', 'relations', 'check', 'rules', 'base', 'literals']),
-    );
-    expect(badVar).toBeASystemReturningValidationErrors(
-      invalidIdDiagnostic('BadVar', ['system', 'relations', 'check', 'rules', 'base', 'variables']),
-    );
-  });
-});
-
-describe('valid-identifiers patterns and terms', () => {
-  it('should report VI-I for invalid relation id and pattern keys in patterns', () => {
-    const badRel = makeValueSystem({ BadRel: makeRelation() });
-    const badKey = makeValueSystem({
-      check: makeRelation({ rules: [makeRule({ patterns: { BadPat: ref('item') } })] }),
-    });
-
-    expect(badRel).toBeASystemReturningValidationErrors(
-      invalidIdDiagnostic('BadRel', ['system', 'relations', 'BadRel', 'rules', 'base', 'patterns']),
-    );
-    expect(badKey).toBeASystemReturningValidationErrors(
-      invalidIdDiagnostic('BadPat', ['system', 'relations', 'check', 'rules', 'base', 'patterns']),
-    );
-  });
-
-  it('should report VI-I for invalid ref, constructor, and nested terms in patterns', () => {
-    const patternPath = ['system', 'relations', 'check', 'rules', 'base', 'patterns', 'item'];
-    const makePattern = (item: Term): System =>
-      makeValueSystem({ check: makeRelation({ rules: [makeRule({ patterns: { item } })] }) });
-
-    expect(makePattern(ref('BadRef'))).toBeASystemReturningValidationErrors(
-      invalidIdDiagnostic('BadRef', patternPath),
-    );
-    expect(makePattern(con('BadFrom', 'zero'))).toBeASystemReturningValidationErrors(
-      invalidIdDiagnostic('BadFrom', patternPath),
-    );
-    expect(makePattern(con('value', 'BadTag'))).toBeASystemReturningValidationErrors(
-      invalidIdDiagnostic('BadTag', patternPath),
-    );
-    expect(
-      makePattern(con('value', 'succ', [ref('BadNested')])),
-    ).toBeASystemReturningValidationErrors(invalidIdDiagnostic('BadNested', patternPath));
-  });
-});
-
-describe('valid-identifiers premises and primitive tags', () => {
-  it('should report VI-I for invalid premise relation and non-primitive premise argument', () => {
-    const badRel = makeSystemWithPremises([{ relation: 'BadRel', args: [] }]);
-    const badArg = makeSystemWithPremises([{ relation: 'check', args: [ref('BadArg')] }]);
-    const premPath = ['system', 'relations', 'check', 'rules', 'base', 'premises', 0];
-
-    expect(badRel).toBeASystemReturningValidationErrors(invalidIdDiagnostic('BadRel', premPath));
-    expect(badArg).toBeASystemReturningValidationErrors(
-      invalidIdDiagnostic('BadArg', [...premPath, 'arguments', 0]),
-    );
-  });
-
-  it('should report VI-I for invalid ref and constructor fields on primitive tag arguments', () => {
-    const tagPath = [
-      'system',
-      'relations',
-      'check',
-      'rules',
-      'base',
-      'premises',
-      0,
-      'arguments',
-      0,
-    ];
-    const makeTag = (tag: Term): System =>
-      makeSystemWithPremises([{ relation: 'prim_not_con', args: [tag, ref('item')] }]);
-
-    expect(makeTag(ref('BadRef'))).toBeASystemReturningValidationErrors(
-      invalidIdDiagnostic('BadRef', tagPath),
-    );
-    expect(makeTag(con('BadFrom', 'zero'))).toBeASystemReturningValidationErrors(
-      invalidIdDiagnostic('BadFrom', tagPath),
-    );
-    expect(makeTag(con('value', 'BadTag'))).toBeASystemReturningValidationErrors(
-      invalidIdDiagnostic('BadTag', tagPath),
-    );
-  });
-});
-
-describe('valid-identifiers properties', () => {
-  it.prop([fc.stringMatching(/^[a-z][a-z0-9_]{0,12}$/)])(
+  it.prop([validIdArb])(
     'should accept any generated identifier matching lowercase alphanumeric underscore rules',
     id => {
       const system = makeValueSystem({
@@ -213,36 +51,136 @@ describe('valid-identifiers properties', () => {
       expect(system).toBeAValidSystem();
     },
   );
+});
 
-  it.prop([
-    fc.oneof(
-      fc.constant(''),
-      fc.stringMatching(/^[A-Z][a-z0-9_]{0,6}$/),
-      fc.stringMatching(/^[0-9][a-z0-9_]{0,6}$/),
-      fc.stringMatching(/^_[a-z0-9_]{0,6}$/),
-      fc.stringMatching(/^[a-z][a-z0-9_]{0,5}[-! A-Z][a-z0-9_]{0,3}$/),
-    ),
-  ])('should reject any generated identifier outside lowercase alphanumeric rules', badId => {
-    const system = makeValueSystem({
-      check: makeRelation({ rules: [makeRule({ variables: { [badId]: 'x' } })] }),
-    });
+describe('valid-identifiers syntax definitions', () => {
+  it.prop([invalidIdArb])(
+    'should report VI-I for invalid syntax category, constructor, and grammar argument ids',
+    badId => {
+      const badCat = makeValueSystem();
+      badCat.syntax[badId] = badCat.syntax.value!;
+      delete badCat.syntax.value;
+      const badCon = makeValueSystem();
+      badCon.syntax.value!.grammar[0]!.id = badId;
+      const badFrom = makeValueSystem();
+      badFrom.syntax.value!.grammar[1]!.arguments[0]!.from = badId;
+      const badArg = makeValueSystem();
+      badArg.syntax.value!.grammar[1]!.arguments[0]!.id = badId;
+      const argPath = ['system', 'syntax', 'value', 'grammar', 'succ', 'arguments'];
 
-    expect(system).toBeASystemReturningValidationErrors(
-      invalidIdDiagnostic(badId, ['system', 'relations', 'check', 'rules', 'base', 'variables']),
-    );
-  });
+      expect(badCat).toBeASystemReturningValidationErrors(
+        invalidIdDiagnostic(badId, ['system', 'syntax', badId]),
+      );
+      expect(badCon).toBeASystemReturningValidationErrors(
+        invalidIdDiagnostic(badId, ['system', 'syntax', 'value', 'grammar', badId]),
+      );
+      expect(badFrom).toBeASystemReturningValidationErrors(
+        invalidIdDiagnostic(badId, [...argPath, 'pred']),
+      );
+      expect(badArg).toBeASystemReturningValidationErrors(
+        invalidIdDiagnostic(badId, [...argPath, badId]),
+      );
+    },
+  );
+});
 
-  it.prop([fc.integer({ min: 1, max: 6 })])(
-    'should report VI-I for an invalid ref buried under arbitrarily nested constructors',
-    depth => {
-      const system = makeValueSystem({
-        check: makeRelation({
-          rules: [makeRule({ patterns: { item: nestSucc(depth, ref('BadLeaf')) } })],
-        }),
+describe('valid-identifiers relation and rule definitions', () => {
+  it.prop([invalidIdArb])(
+    'should report VI-I for invalid relation, rule, argument, literal, and variable ids',
+    badId => {
+      const badRel = makeValueSystem({ [badId]: makeRelation() });
+      const badFrom = makeValueSystem({
+        check: makeRelation({ arguments: [{ from: badId, id: 'item', tex: 'v' }] }),
       });
-      const path = ['system', 'relations', 'check', 'rules', 'base', 'patterns', 'item'];
+      const badArg = makeValueSystem({
+        check: makeRelation({ arguments: [{ from: 'value', id: badId, tex: 'v' }] }),
+      });
+      const badRule = makeValueSystem({
+        check: makeRelation({ rules: [makeRule({ rule: { id: badId, tex: 'Bad' } })] }),
+      });
+      const badLit = makeValueSystem({
+        check: makeRelation({ rules: [makeRule({ literals: { [badId]: 'l' } })] }),
+      });
+      const badVar = makeValueSystem({
+        check: makeRelation({ rules: [makeRule({ variables: { [badId]: 'v' } })] }),
+      });
+      const baseRule = ['system', 'relations', 'check', 'rules', 'base'];
 
-      expect(system).toBeASystemReturningValidationErrors(invalidIdDiagnostic('BadLeaf', path));
+      expect(badRel).toBeASystemReturningValidationErrors(
+        invalidIdDiagnostic(badId, ['system', 'relations', badId]),
+      );
+      expect(badRel).toBeASystemReturningValidationErrors(
+        invalidIdDiagnostic(badId, ['system', 'relations', badId, 'rules', 'base', 'patterns']),
+      );
+      expect(badFrom).toBeASystemReturningValidationErrors(
+        invalidIdDiagnostic(badId, ['system', 'relations', 'check', 'arguments', 'item']),
+      );
+      expect(badArg).toBeASystemReturningValidationErrors(
+        invalidIdDiagnostic(badId, ['system', 'relations', 'check', 'arguments', badId]),
+      );
+      expect(badRule).toBeASystemReturningValidationErrors(
+        invalidIdDiagnostic(badId, ['system', 'relations', 'check', 'rules', badId]),
+      );
+      expect(badLit).toBeASystemReturningValidationErrors(
+        invalidIdDiagnostic(badId, [...baseRule, 'literals']),
+      );
+      expect(badVar).toBeASystemReturningValidationErrors(
+        invalidIdDiagnostic(badId, [...baseRule, 'variables']),
+      );
+    },
+  );
+});
+
+describe('valid-identifiers patterns and terms', () => {
+  it.prop([invalidIdArb, fc.integer({ min: 0, max: 6 })])(
+    'should report VI-I for invalid pattern keys, constructors, and arbitrarily nested refs',
+    (badId, depth) => {
+      const patPath = ['system', 'relations', 'check', 'rules', 'base', 'patterns'];
+      const termPath = [...patPath, 'item'];
+      const makePattern = (item: Term): System =>
+        makeValueSystem({ check: makeRelation({ rules: [makeRule({ patterns: { item } })] }) });
+      const badKey = makeValueSystem({
+        check: makeRelation({ rules: [makeRule({ patterns: { [badId]: ref('item') } })] }),
+      });
+
+      expect(badKey).toBeASystemReturningValidationErrors(invalidIdDiagnostic(badId, patPath));
+      expect(makePattern(con(badId, 'zero'))).toBeASystemReturningValidationErrors(
+        invalidIdDiagnostic(badId, termPath),
+      );
+      expect(makePattern(con('value', badId))).toBeASystemReturningValidationErrors(
+        invalidIdDiagnostic(badId, termPath),
+      );
+      expect(makePattern(nestSucc(depth, ref(badId)))).toBeASystemReturningValidationErrors(
+        invalidIdDiagnostic(badId, termPath),
+      );
+    },
+  );
+});
+
+describe('valid-identifiers premises and primitive tags', () => {
+  it.prop([invalidIdArb])(
+    'should report VI-I for invalid premise relation, premise arg, and primitive tag fields',
+    badId => {
+      const premPath = ['system', 'relations', 'check', 'rules', 'base', 'premises', 0];
+      const argPath = [...premPath, 'arguments', 0];
+      const makeTag = (tag: Term): System =>
+        makeSystemWithPremises([{ relation: 'prim_not_con', args: [tag, ref('item')] }]);
+
+      expect(
+        makeSystemWithPremises([{ relation: badId, args: [] }]),
+      ).toBeASystemReturningValidationErrors(invalidIdDiagnostic(badId, premPath));
+      expect(
+        makeSystemWithPremises([{ relation: 'check', args: [ref(badId)] }]),
+      ).toBeASystemReturningValidationErrors(invalidIdDiagnostic(badId, argPath));
+      expect(makeTag(ref(badId))).toBeASystemReturningValidationErrors(
+        invalidIdDiagnostic(badId, argPath),
+      );
+      expect(makeTag(con(badId, 'zero'))).toBeASystemReturningValidationErrors(
+        invalidIdDiagnostic(badId, argPath),
+      );
+      expect(makeTag(con('value', badId))).toBeASystemReturningValidationErrors(
+        invalidIdDiagnostic(badId, argPath),
+      );
     },
   );
 });

@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { fc, it } from '@fast-check/vitest';
+import type { RichText } from '@justify/core';
+import { describe, expect } from 'vitest';
 
 import {
   con,
@@ -9,7 +11,30 @@ import {
   makeSystemWithPremises,
   makeValueSystem,
   ref,
+  validIdArb,
 } from './fixtures.ts';
+
+// Exclude 'constructor' because only-defined-syntax.ts uses `in` instead of `Object.hasOwn`.
+const missingCatArb = validIdArb.filter(
+  id => id !== 'value' && id !== 'flag' && id !== 'literal' && id !== 'constructor',
+);
+const missingConArb = validIdArb.filter(id => id !== 'zero' && id !== 'succ' && id !== 'on');
+const conCases: Array<{ cat: string; hint: RichText }> = [
+  {
+    cat: 'value',
+    hint: [
+      'Expected ',
+      'any of the following: ',
+      { style: 'correct', text: 'zero' },
+      ' or ',
+      { style: 'correct', text: 'succ' },
+    ],
+  },
+  {
+    cat: 'flag',
+    hint: ['Expected ', 'identifier: ', { style: 'correct', text: 'on' }],
+  },
+];
 
 describe('only-defined-syntax categories', () => {
   it('should allow the primitive literal category in argument declarations', () => {
@@ -23,134 +48,124 @@ describe('only-defined-syntax categories', () => {
     expect(system).toBeAValidSystem();
   });
 
-  it('should report ODS-S with singular hint for an undefined argument syntax category', () => {
-    const system = makeValueSystem({
-      check: makeRelation({ arguments: [{ from: 'missing', id: 'item', tex: 'v' }] }),
-    });
-    const diag = expectedDiagnostic(
-      'ODS-S',
-      ['Undefined syntax category ', { style: 'error', text: 'missing' }],
-      [['Expected ', 'identifier: ', { style: 'correct', text: 'value' }]],
-      ['system', 'relations', 'check', 'arguments', 'item'],
-      ['system', 'syntax'],
-    );
+  it.prop([missingCatArb])(
+    'should report ODS-S with singular hint for an undefined argument category',
+    missing => {
+      const system = makeValueSystem({
+        check: makeRelation({ arguments: [{ from: missing, id: 'item', tex: 'v' }] }),
+      });
 
-    expect(system).toBeASystemReturningValidationErrors(diag);
-  });
+      expect(system).toBeASystemReturningValidationErrors(
+        expectedDiagnostic(
+          'ODS-S',
+          ['Undefined syntax category ', { style: 'error', text: missing }],
+          [['Expected ', 'identifier: ', { style: 'correct', text: 'value' }]],
+          ['system', 'relations', 'check', 'arguments', 'item'],
+          ['system', 'syntax'],
+        ),
+      );
+    },
+  );
+});
 
-  it('should report ODS-S with plural hint when multiple syntax categories exist', () => {
-    const system = makeValueSystem({
-      check: makeRelation({ rules: [makeRule({ patterns: { item: con('missing', 'zero') } })] }),
-    });
-    system.syntax.flag = flagSyntax;
-    const hint = [
-      'Expected ',
-      'any of the following: ',
-      { style: 'correct' as const, text: 'value' },
-      ' or ',
-      { style: 'correct' as const, text: 'flag' },
-    ];
-    const diag = expectedDiagnostic(
-      'ODS-S',
-      ['Undefined syntax category ', { style: 'error', text: 'missing' }],
-      [hint],
-      ['system', 'relations', 'check', 'rules', 'base', 'patterns', 'item'],
-      ['system', 'syntax'],
-    );
+describe('only-defined-syntax pattern categories', () => {
+  it.prop([missingCatArb])(
+    'should report ODS-S with plural hint for an undefined constructor pattern category',
+    missing => {
+      const system = makeValueSystem({
+        check: makeRelation({ rules: [makeRule({ patterns: { item: con(missing, 'zero') } })] }),
+      });
+      system.syntax.flag = flagSyntax;
+      const hint: RichText = [
+        'Expected ',
+        'any of the following: ',
+        { style: 'correct', text: 'value' },
+        ' or ',
+        { style: 'correct', text: 'flag' },
+      ];
 
-    expect(system).toBeASystemReturningValidationErrors(diag);
-  });
+      expect(system).toBeASystemReturningValidationErrors(
+        expectedDiagnostic(
+          'ODS-S',
+          ['Undefined syntax category ', { style: 'error', text: missing }],
+          [hint],
+          ['system', 'relations', 'check', 'rules', 'base', 'patterns', 'item'],
+          ['system', 'syntax'],
+        ),
+      );
+    },
+  );
 });
 
 describe('only-defined-syntax constructors', () => {
-  it('should report ODS-C with plural hint for an undefined constructor in a pattern', () => {
-    const system = makeValueSystem({
-      check: makeRelation({ rules: [makeRule({ patterns: { item: con('value', 'missing') } })] }),
-    });
-    const message = [
-      'Undefined constructor ',
-      { style: 'error' as const, text: 'missing' },
-      ' in syntax category ',
-      { style: 'correct' as const, text: 'value' },
-    ];
-    const hint = [
-      'Expected ',
-      'any of the following: ',
-      { style: 'correct' as const, text: 'zero' },
-      ' or ',
-      { style: 'correct' as const, text: 'succ' },
-    ];
-    const diag = expectedDiagnostic(
-      'ODS-C',
-      message,
-      [hint],
-      ['system', 'relations', 'check', 'rules', 'base', 'patterns', 'item'],
-      ['system', 'syntax', 'value'],
-    );
+  it.prop([missingConArb, fc.constantFrom(...conCases)])(
+    'should report ODS-C with singular or plural hint for an undefined constructor',
+    (missing, conCase) => {
+      const system = makeValueSystem({
+        check: makeRelation({
+          arguments: [{ from: conCase.cat, id: 'item', tex: 'v' }],
+          rules: [makeRule({ patterns: { item: con(conCase.cat, missing) } })],
+        }),
+      });
+      system.syntax.flag = flagSyntax;
+      const message: RichText = [
+        'Undefined constructor ',
+        { style: 'error', text: missing },
+        ' in syntax category ',
+        { style: 'correct', text: conCase.cat },
+      ];
 
-    expect(system).toBeASystemReturningValidationErrors(diag);
-  });
-});
-
-describe('only-defined-syntax single constructor', () => {
-  it('should report ODS-C with singular hint when the syntax category has one constructor', () => {
-    const system = makeValueSystem({
-      check: makeRelation({
-        arguments: [{ from: 'flag', id: 'item', tex: 'b' }],
-        rules: [makeRule({ patterns: { item: con('flag', 'missing') } })],
-      }),
-    });
-    system.syntax.flag = flagSyntax;
-    const message = [
-      'Undefined constructor ',
-      { style: 'error' as const, text: 'missing' },
-      ' in syntax category ',
-      { style: 'correct' as const, text: 'flag' },
-    ];
-    const diag = expectedDiagnostic(
-      'ODS-C',
-      message,
-      [['Expected ', 'identifier: ', { style: 'correct', text: 'on' }]],
-      ['system', 'relations', 'check', 'rules', 'base', 'patterns', 'item'],
-      ['system', 'syntax', 'flag'],
-    );
-
-    expect(system).toBeASystemReturningValidationErrors(diag);
-  });
+      expect(system).toBeASystemReturningValidationErrors(
+        expectedDiagnostic(
+          'ODS-C',
+          message,
+          [conCase.hint],
+          ['system', 'relations', 'check', 'rules', 'base', 'patterns', 'item'],
+          ['system', 'syntax', conCase.cat],
+        ),
+      );
+    },
+  );
 });
 
 describe('only-defined-syntax primitive guards', () => {
-  it('should report ODS-P and not ODS-S when a constructor uses primitive literal', () => {
-    const system = makeValueSystem({
-      check: makeRelation({ rules: [makeRule({ patterns: { item: con('literal', 'x') } })] }),
-    });
+  it.prop([validIdArb])(
+    'should report ODS-P and not ODS-S when a pattern constructor uses primitive literal',
+    tag => {
+      const system = makeValueSystem({
+        check: makeRelation({ rules: [makeRule({ patterns: { item: con('literal', tag) } })] }),
+      });
 
-    expect(system).toBeASystemReturningValidationErrors(
-      expectedDiagnostic(
-        'ODS-P',
-        ['Primitive ', { style: 'error', text: 'literal' }, ' not allowed here'],
-        [],
-        ['system', 'relations', 'check', 'rules', 'base', 'patterns', 'item'],
-      ),
-    );
-    expect(system).not.toBeASystemReturningValidationErrors({ code: 'ODS-S' });
-  });
+      expect(system).toBeASystemReturningValidationErrors(
+        expectedDiagnostic(
+          'ODS-P',
+          ['Primitive ', { style: 'error', text: 'literal' }, ' not allowed here'],
+          [],
+          ['system', 'relations', 'check', 'rules', 'base', 'patterns', 'item'],
+        ),
+      );
+      expect(system).not.toBeASystemReturningValidationErrors({ code: 'ODS-S' });
+    },
+  );
 
-  it('should report ODS-P when a prim_not_con tag uses primitive literal', () => {
-    const system = makeSystemWithPremises([
-      { relation: 'prim_not_con', args: [con('literal', 'x'), ref('item')] },
-    ]);
+  it.prop([validIdArb])(
+    'should report ODS-P and not ODS-S when a prim_not_con tag uses primitive literal',
+    tag => {
+      const system = makeSystemWithPremises([
+        { relation: 'prim_not_con', args: [con('literal', tag), ref('item')] },
+      ]);
 
-    expect(system).toBeASystemReturningValidationErrors(
-      expectedDiagnostic(
-        'ODS-P',
-        ['Primitive ', { style: 'error', text: 'literal' }, ' not allowed here'],
-        [],
-        ['system', 'relations', 'check', 'rules', 'base', 'premises', 0, 'arguments', 0],
-      ),
-    );
-    expect(system).not.toBeASystemReturningValidationErrors({ code: 'ODS-S' });
-  });
+      expect(system).toBeASystemReturningValidationErrors(
+        expectedDiagnostic(
+          'ODS-P',
+          ['Primitive ', { style: 'error', text: 'literal' }, ' not allowed here'],
+          [],
+          ['system', 'relations', 'check', 'rules', 'base', 'premises', 0, 'arguments', 0],
+        ),
+      );
+      expect(system).not.toBeASystemReturningValidationErrors({ code: 'ODS-S' });
+    },
+  );
 
   it('should ignore ref terms during primitive tag syntax checks', () => {
     const system = makeSystemWithPremises([

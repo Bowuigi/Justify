@@ -129,6 +129,19 @@
       "rules": {
         "no-underscore-dangle": ["error", { "allow": ["var_"] }]
       }
+    },
+    {
+      "files": [
+        "packages/*/tests/**",
+        "packages/*/e2e/**",
+        "**/*.test.ts",
+        "**/*.test.tsx",
+        "**/*.spec.ts",
+        "**/*.spec.tsx"
+      ],
+      "rules": {
+        "justify/no-stryker-sentinel": "error"
+      }
     }
   ]
 }

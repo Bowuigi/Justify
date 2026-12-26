@@ -1,0 +1,89 @@
+{
+  "skills": {
+    "bow-communication": {
+      "commit": "3dd2b0880a491e88c320a2328bd6c10a0ef6f640",
+      "computedHash": "8d6523b48b86248fdcb6c1f08e13b36d5c07e3f57e27ded2b5975aa5fd3f2d13",
+      "skillPath": "bow-communication/SKILL.md",
+      "source": "Bowuigi/skills",
+      "sourceType": "github"
+    },
+    "bow-feature-plan": {
+      "commit": "3dd2b0880a491e88c320a2328bd6c10a0ef6f640",
+      "computedHash": "85ac51a1291c4e1bca093f0b79833ffdc2a76b157f8dc665baf18658c8a4a2c5",
+      "skillPath": "bow-feature-plan/SKILL.md",
+      "source": "Bowuigi/skills",
+      "sourceType": "github"
+    },
+    "bow-icons": {
+      "commit": "3dd2b0880a491e88c320a2328bd6c10a0ef6f640",
+      "computedHash": "bc1555cfdcbadce2270ce0a20df6a8bc6b84679dfb7e5e1a549fa4ec9c614ae9",
+      "skillPath": "bow-icons/SKILL.md",
+      "source": "Bowuigi/skills",
+      "sourceType": "github"
+    },
+    "bow-implement-plan": {
+      "commit": "3dd2b0880a491e88c320a2328bd6c10a0ef6f640",
+      "computedHash": "2d1a80cb41a24e14e75bf928dae29a686fe0c1b7c4f727c647d389736aca24b6",
+      "skillPath": "bow-implement-plan/SKILL.md",
+      "source": "Bowuigi/skills",
+      "sourceType": "github"
+    },
+    "bow-testing": {
+      "commit": "3dd2b0880a491e88c320a2328bd6c10a0ef6f640",
+      "computedHash": "4173267eec15f9c1ceb78db941111d6c1b23cd231b3f80671cc8d3566eddf27d",
+      "skillPath": "bow-testing/SKILL.md",
+      "source": "Bowuigi/skills",
+      "sourceType": "github"
+    },
+    "code-review": {
+      "commit": "688f28b1fffc493a91d0d92f4a41ec1a8a853194",
+      "computedHash": "1bcd7a01fbe7aac807def8ae9248b2c30ee8ccf0c4b66971de1b2f44eb8fcd9f",
+      "skillPath": "skills/engineering/code-review/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
+    "daisyui": {
+      "commit": "6b542047b900ec4c5a864c8397afc7486883b8be",
+      "computedHash": "1585d0a690f9507ed11b0e744b56b6fdbccd8e11ae192e0b1f71814cc312c687",
+      "skillPath": "skills/daisyui/SKILL.md",
+      "source": "saadeghi/daisyui",
+      "sourceType": "github"
+    },
+    "diagnosing-bugs": {
+      "commit": "688f28b1fffc493a91d0d92f4a41ec1a8a853194",
+      "computedHash": "87c78ae966e591f9ceb177789cc5cc9de69277cd26679ffd36ca5300f430d513",
+      "skillPath": "skills/engineering/diagnosing-bugs/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
+    "modern-web-guidance": {
+      "commit": "f86bda736bdb4cf7391e097b74adb0c2c8b700d0",
+      "computedHash": "cea4e1fd92b904de76fde0c8509b57ee371872d132aedcf67ba343579371d5f9",
+      "skillPath": "skills/modern-web-guidance/SKILL.md",
+      "source": "GoogleChrome/modern-web-guidance",
+      "sourceType": "github"
+    },
+    "retro": {
+      "commit": "688f28b1fffc493a91d0d92f4a41ec1a8a853194",
+      "computedHash": "b8a9784599cae6ee8fcb214ae02ed857a1b36503ea1bc82bbe9fd8c149a87aaf",
+      "skillPath": "skills/engineering/retro/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
+    "simple-english": {
+      "commit": "1f90ffd6eb1de9f43b7e577c7eeeb89b38610639",
+      "computedHash": "e672d2fdc541ad67aee3467ccc7fc25d06ed48bd684797bc515230f9979aa5d7",
+      "skillPath": "skills/simple-english/SKILL.md",
+      "source": "AminBlg/SimpleEnglish",
+      "sourceType": "github"
+    },
+    "writing-for-agents": {
+      "commit": "688f28b1fffc493a91d0d92f4a41ec1a8a853194",
+      "computedHash": "e79a2476b2417b228922453478d9505a6b9af19f3a412e560728ce62ed3555ca",
+      "skillPath": "skills/productivity/writing-for-agents/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

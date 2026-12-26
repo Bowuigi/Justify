@@ -10,3 +10,6 @@ repro/
 # StrykerJS temp files
 .stryker-tmp
 reports/
+
+# Agent skills
+.agents/

@@ -14,6 +14,7 @@
     "prepare": "husky",
     "test": "vitest",
     "test:coverage": "vitest --coverage",
+    "test:e2e": "npm run test:e2e -w @justify/playground",
     "test:run": "vitest run"
   },
   "devDependencies": {

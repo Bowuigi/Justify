@@ -13,3 +13,8 @@ reports/
 
 # Agent skills
 .agents/
+
+# Playwright artifacts
+test-results/
+playwright-report/
+blob-report/

@@ -21,6 +21,8 @@
     "!packages/*/codegen/**",
     "!packages/*/test-setup.ts",
     "!packages/*/vitest.config.ts",
-    "!packages/*/vite.config.ts"
+    "!packages/*/vite.config.ts",
+    "!packages/playground/playwright.config.ts",
+    "!packages/playground/e2e/**"
   ]
 }

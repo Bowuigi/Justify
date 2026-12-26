@@ -1,3 +1,4 @@
+import { fc } from '@fast-check/vitest';
 import type {
   Derivation,
   Query,
@@ -8,6 +9,7 @@ import type {
 } from '@justify/core';
 import { expect } from 'vitest';
 
+import { AssocArray } from '../assoc-array.ts';
 import { performQuery } from '../lib.ts';
 import type { Term } from '../mk.ts';
 
@@ -25,6 +27,87 @@ export function lit(id: string): LiteralTerm {
 
 export function con(from: string, tag: string, args: Array<Term>): ConstructorTerm {
   return { is: 'con', from, tag, args };
+}
+
+export function substitution(entries: Array<[VariableTerm, Term]>): AssocArray<VariableTerm, Term> {
+  return new AssocArray(entries.map(([key, value]) => ({ key, value })));
+}
+
+export const varArb: fc.Arbitrary<VariableTerm> = fc
+  .record({
+    id: fc.constantFrom('a', 'b', 'c', 'd'),
+    counter: fc.integer({ min: 0, max: 3 }),
+  })
+  .map(({ id, counter }) => var_(id, counter));
+
+export const litArb: fc.Arbitrary<LiteralTerm> = fc
+  .constantFrom('l0', 'l1', 'l2', 'l3')
+  .map(id => lit(id));
+
+export const fromArb: fc.Arbitrary<string> = fc.constantFrom('term', 'value', 'other');
+
+export const tagArb: fc.Arbitrary<string> = fc.constantFrom('zero', 'unit', 'succ', 'pair');
+
+export const conWithArgs = (
+  from: string,
+  tag: string,
+  childArb: fc.Arbitrary<Term>,
+): fc.Arbitrary<ConstructorTerm> => {
+  if (tag === 'succ') {
+    return childArb.map(arg => con(from, tag, [arg]));
+  }
+  if (tag === 'pair') {
+    return fc.tuple(childArb, childArb).map(([left, right]) => con(from, tag, [left, right]));
+  }
+  return fc.constant(con(from, tag, []));
+};
+
+export const groundTermArb: fc.Arbitrary<Term> = fc.letrec<{ term: Term }>(tie => ({
+  term: fc.oneof(
+    { depthSize: 'small', withCrossShrink: true },
+    litArb,
+    fc.constant(con('value', 'zero', [])),
+    fc.constant(con('term', 'unit', [])),
+    fc
+      .tuple(fromArb, fc.constantFrom('succ', 'pair'))
+      .chain(([from, tag]) => conWithArgs(from, tag, tie('term'))),
+  ),
+})).term;
+
+export const termArb: fc.Arbitrary<Term> = fc.letrec<{ term: Term }>(tie => ({
+  term: fc.oneof(
+    { depthSize: 'small', withCrossShrink: true },
+    varArb,
+    litArb,
+    fc.constant(con('value', 'zero', [])),
+    fc.constant(con('term', 'unit', [])),
+    fc
+      .tuple(fromArb, fc.constantFrom('succ', 'pair'))
+      .chain(([from, tag]) => conWithArgs(from, tag, tie('term'))),
+  ),
+})).term;
+
+export const distinctGroundPairArb: fc.Arbitrary<[Term, Term]> = fc.oneof(
+  fc.constant<[Term, Term]>([lit('l0'), lit('l1')]),
+  fc.constant<[Term, Term]>([lit('l0'), con('value', 'zero', [])]),
+  fc.constant<[Term, Term]>([con('value', 'zero', []), con('other', 'zero', [])]),
+  fc.constant<[Term, Term]>([con('value', 'zero', []), con('value', 'unit', [])]),
+  groundTermArb.map<[Term, Term]>(term => [term, con('value', 'succ', [term])]),
+  groundTermArb.map<[Term, Term]>(term => [
+    con('value', 'pair', [lit('l0'), term]),
+    con('value', 'pair', [lit('l1'), term]),
+  ]),
+);
+
+export function conContainingVarArb(target: VariableTerm): fc.Arbitrary<ConstructorTerm> {
+  return fc.oneof(
+    fromArb.map(from => con(from, 'succ', [target])),
+    fc.tuple(fromArb, termArb).map(([from, other]) => con(from, 'pair', [target, other])),
+    fc.tuple(fromArb, termArb).map(([from, other]) => con(from, 'pair', [other, target])),
+    fc
+      .tuple(fromArb, fromArb)
+      .map(([outerFrom, innerFrom]) => con(outerFrom, 'succ', [con(innerFrom, 'succ', [target])])),
+  );
 }
 
 export type Relation = System['relations'][string];

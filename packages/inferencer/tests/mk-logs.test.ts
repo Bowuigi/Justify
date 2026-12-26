@@ -1,12 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { fc, it } from '@fast-check/vitest';
+import { describe, expect } from 'vitest';
 
-import { AssocArray } from '../assoc-array.ts';
 import { conjN, eq, run, toIdempotent, walkLog, wrapLogs, type RuleLog, type Term } from '../mk.ts';
-import { con, lit, var_, type VariableTerm } from './helpers.ts';
-
-function substitution(entries: Array<[VariableTerm, Term]>): AssocArray<VariableTerm, Term> {
-  return new AssocArray(entries.map(([key, value]) => ({ key, value })));
-}
+import { con, lit, litArb, substitution, var_, type VariableTerm } from './helpers.ts';
 
 type Solution = ReturnType<typeof run>[number];
 
@@ -18,8 +14,21 @@ function onlySolution(solutions: Array<Solution>): Solution {
   return solution;
 }
 
+function buildAcyclicChain(targets: Array<Term | null>): ReturnType<typeof substitution> {
+  const entries: Array<[VariableTerm, Term]> = [];
+  for (const [index, target] of targets.entries()) {
+    const key = var_(`v${index}`, index);
+    if (target !== null) {
+      entries.push([key, target]);
+    } else if (index + 1 < targets.length) {
+      entries.push([key, con('term', 'succ', [var_(`v${index + 1}`, index + 1)])]);
+    }
+  }
+  return substitution(entries);
+}
+
 describe('wrapLogs metadata', () => {
-  it('records nested rules and keeps premise arguments and order', () => {
+  it('should record nested rules and keep premise arguments and order', () => {
     const x = var_('x', 0);
     const y = var_('y', 1);
     const z = var_('z', 2);
@@ -40,26 +49,14 @@ describe('wrapLogs metadata', () => {
         relation: 'outer-relation',
         args: [z],
         premises: [
-          {
-            rule: 'first-rule',
-            relation: 'first-relation',
-            args: [x],
-            premises: [],
-          },
-          {
-            rule: 'second-rule',
-            relation: 'second-relation',
-            args: [y],
-            premises: [],
-          },
+          { rule: 'first-rule', relation: 'first-relation', args: [x], premises: [] },
+          { rule: 'second-rule', relation: 'second-relation', args: [y], premises: [] },
         ],
       },
     ]);
   });
-});
 
-describe('wrapLogs arguments', () => {
-  it('resolves stored arguments against the final substitution', () => {
+  it('should store arguments that resolve against the final substitution', () => {
     const x = var_('x', 0);
     const wrapped = wrapLogs('rule', 'relation', [x], eq(x, lit('resolved-value')));
 
@@ -68,7 +65,6 @@ describe('wrapLogs arguments', () => {
     if (log === undefined) {
       throw new Error('Expected one rule log.');
     }
-
     const resolved = walkLog(log, solution.subst);
 
     expect(resolved.args).toEqual([lit('resolved-value')]);
@@ -76,7 +72,7 @@ describe('wrapLogs arguments', () => {
 });
 
 describe('wrapLogs isolation', () => {
-  it('isolates child premises without duplicating parent logs', () => {
+  it('should isolate child premises without duplicating parent logs', () => {
     const parent = wrapLogs('parent-rule', 'parent-relation', [], eq(lit('parent'), lit('parent')));
     const nested = wrapLogs('nested-rule', 'nested-relation', [], eq(lit('nested'), lit('nested')));
     const child = wrapLogs('child-rule', 'child-relation', [], nested);
@@ -84,32 +80,19 @@ describe('wrapLogs isolation', () => {
     const solution = onlySolution(run(1, conjN(parent, child)));
 
     expect(solution.log).toEqual([
-      {
-        rule: 'parent-rule',
-        relation: 'parent-relation',
-        args: [],
-        premises: [],
-      },
+      { rule: 'parent-rule', relation: 'parent-relation', args: [], premises: [] },
       {
         rule: 'child-rule',
         relation: 'child-relation',
         args: [],
-        premises: [
-          {
-            rule: 'nested-rule',
-            relation: 'nested-relation',
-            args: [],
-            premises: [],
-          },
-        ],
+        premises: [{ rule: 'nested-rule', relation: 'nested-relation', args: [], premises: [] }],
       },
     ]);
-    expect(solution.log.filter(log => log.rule === 'parent-rule')).toHaveLength(1);
   });
 });
 
 describe('walkLog', () => {
-  it('resolves constructors, literals, variables, and nested premises', () => {
+  it('should resolve constructors, literals, variables, and nested premises', () => {
     const x = var_('x', 0);
     const y = var_('y', 1);
     const z = var_('z', 2);
@@ -132,7 +115,9 @@ describe('walkLog', () => {
       [z, lit('z-value')],
     ]);
 
-    expect(walkLog(log, subst)).toEqual({
+    const resolved = walkLog(log, subst);
+
+    expect(resolved).toEqual({
       rule: 'root-rule',
       relation: 'root-relation',
       args: [
@@ -152,15 +137,17 @@ describe('walkLog', () => {
   });
 });
 
-describe('toIdempotent direct bindings', () => {
-  it('resolves a direct binding', () => {
+describe('toIdempotent direct and chained bindings', () => {
+  it('should resolve a direct binding', () => {
     const x = var_('x', 0);
     const subst = substitution([[x, lit('value')]]);
 
-    expect(toIdempotent(subst).data).toEqual([{ key: x, value: lit('value') }]);
+    const result = toIdempotent(subst);
+
+    expect(result.data).toEqual([{ key: x, value: lit('value') }]);
   });
 
-  it('resolves a binding nested in a constructor', () => {
+  it('should resolve a binding nested in a constructor', () => {
     const x = var_('x', 0);
     const y = var_('y', 1);
     const subst = substitution([
@@ -168,15 +155,15 @@ describe('toIdempotent direct bindings', () => {
       [y, lit('nested-value')],
     ]);
 
-    expect(toIdempotent(subst).data).toEqual([
+    const result = toIdempotent(subst);
+
+    expect(result.data).toEqual([
       { key: x, value: con('term', 'pair', [lit('nested-value')]) },
       { key: y, value: lit('nested-value') },
     ]);
   });
-});
 
-describe('toIdempotent chained bindings', () => {
-  it('resolves a chain of bindings', () => {
+  it('should resolve a chain of bindings', () => {
     const x = var_('x', 0);
     const y = var_('y', 1);
     const z = var_('z', 2);
@@ -186,20 +173,22 @@ describe('toIdempotent chained bindings', () => {
       [z, lit('chained-value')],
     ]);
 
-    expect(toIdempotent(subst).data).toEqual([
+    const result = toIdempotent(subst);
+
+    expect(result.data).toEqual([
       { key: x, value: lit('chained-value') },
       { key: y, value: lit('chained-value') },
       { key: z, value: lit('chained-value') },
     ]);
   });
+});
 
-  it('does not change the result when applied again', () => {
-    const x = var_('x', 0);
-    const y = var_('y', 1);
-    const subst = substitution([
-      [x, y],
-      [y, lit('value')],
-    ]);
+describe('toIdempotent properties', () => {
+  it.prop([
+    fc.array(fc.oneof(litArb, fc.constant<Term | null>(null)), { minLength: 1, maxLength: 5 }),
+  ])('should not change when applied a second time to an acyclic chain', targets => {
+    const subst = buildAcyclicChain(targets);
+
     const once = toIdempotent(subst);
     const twice = toIdempotent(once);
 

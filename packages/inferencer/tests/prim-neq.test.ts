@@ -18,7 +18,6 @@ import {
 
 const zero = coreCon('value', 'zero', []);
 const successor = coreCon('value', 'succ', [zero]);
-
 const primNeq: Premise = { relation: 'prim_neq', args: [ref('left'), ref('right')] };
 
 function differentRule(id: string, premises: Array<Premise>): Rule {
@@ -121,14 +120,14 @@ const fixtureSystem = {
   },
 } satisfies System;
 
-describe('prim_neq query results', () => {
-  it('returns a solution for different ground constructors', () => {
+describe('prim_neq ground and pair matching', () => {
+  it('should succeed without constraints for different ground constructors', () => {
     const solution = expectOneSolution(fixtureSystem, query('different', [zero, successor]));
 
-    expect(solution).toBeDefined();
+    expect(solution.constraints).toEqual({ neq: [], not_con: [] });
   });
 
-  it('returns no solutions for equal ground constructors', () => {
+  it('should fail for equal ground constructors', () => {
     const solutions = expectSolutions(
       performQuery(fixtureSystem, query('different', [zero, zero])),
     );
@@ -136,139 +135,93 @@ describe('prim_neq query results', () => {
     expect(solutions).toEqual([]);
   });
 
-  it('returns a solution for different nested constructors', () => {
-    const left = pair(zero, successor);
-    const right = pair(successor, zero);
-
-    const solution = expectOneSolution(fixtureSystem, query('different', [left, right]));
-
-    expect(solution).toBeDefined();
-  });
-
-  it('returns no solutions for equal nested constructors', () => {
-    const left = pair(zero, successor);
-    const right = pair(zero, successor);
-
-    const solutions = expectSolutions(
-      performQuery(fixtureSystem, query('different', [left, right])),
+  it('should succeed for different nested constructors and fail when equal', () => {
+    const differentSolutions = expectSolutions(
+      performQuery(
+        fixtureSystem,
+        query('different', [pair(zero, successor), pair(successor, zero)]),
+      ),
+    );
+    const equalSolutions = expectSolutions(
+      performQuery(
+        fixtureSystem,
+        query('different', [pair(zero, successor), pair(zero, successor)]),
+      ),
     );
 
-    expect(solutions).toEqual([]);
-  });
-});
-
-describe('prim_neq matched pair results', () => {
-  it('returns a solution when a matched pair contains different values', () => {
-    const solution = expectOneSolution(
-      fixtureSystem,
-      query('differentPair', [pair(zero, successor)]),
-    );
-
-    expect(solution.variables).toEqual({});
+    expect(differentSolutions).toHaveLength(1);
+    expect(equalSolutions).toEqual([]);
   });
 
-  it('returns no solutions when a matched pair contains equal values', () => {
-    const solutions = expectSolutions(
+  it('should check inequality on matched pair components', () => {
+    const valid = expectOneSolution(fixtureSystem, query('differentPair', [pair(zero, successor)]));
+    const invalid = expectSolutions(
       performQuery(fixtureSystem, query('differentPair', [pair(zero, zero)])),
     );
 
-    expect(solutions).toEqual([]);
-  });
-
-  it('returns a pending solution for two unbound query variables', () => {
-    const solution = expectOneSolution(
-      fixtureSystem,
-      query('different', [ref('left'), ref('right')], ['left', 'right']),
-    );
-
-    expect(Object.keys(solution.variables)).toEqual(['left', 'right']);
+    expect(valid.variables).toEqual({});
+    expect(invalid).toEqual([]);
   });
 });
 
-describe('prim_neq derivation', () => {
-  it('records a resolved prim_neq premise', () => {
+describe('prim_neq derivation and pending constraints', () => {
+  it('should record a resolved prim_neq derivation leaf', () => {
     const solution = expectOneSolution(fixtureSystem, query('different', [zero, successor]));
     const [premise] = derivationOf(solution).premises;
 
-    expect(premise).toBeDefined();
-    expect(premise?.relation).toBe('prim_neq');
-    expect(premise?.rule).toBe('prim');
-    expect(premise?.premises).toEqual([]);
-    expect(premise?.args).toEqual([zero, successor]);
+    expect(premise).toEqual({
+      relation: 'prim_neq',
+      rule: 'prim',
+      premises: [],
+      args: [zero, successor],
+    });
   });
-});
 
-describe('surfaced pending prim_neq constraints', () => {
-  it('surfaces a pending constraint for two unbound query variables', () => {
+  it('should surface a pending constraint for two unbound query variables', () => {
     const solution = expectOneSolution(
       fixtureSystem,
       query('different', [ref('left'), ref('right')], ['left', 'right']),
     );
 
-    expect(solution.constraints).toMatchInlineSnapshot(`
-      {
-        "neq": [
-          {
-            "a": {
-              "counter": 2,
-              "id": "left",
-              "is": "var",
-            },
-            "b": {
-              "counter": 3,
-              "id": "right",
-              "is": "var",
-            },
-          },
-        ],
-        "not_con": [],
-      }
-    `);
+    expect(solution.constraints).toEqual({
+      neq: [
+        {
+          a: { is: 'var', id: 'left', counter: 2 },
+          b: { is: 'var', id: 'right', counter: 3 },
+        },
+      ],
+      not_con: [],
+    });
   });
 });
 
-describe('surfaced absent prim_neq constraints', () => {
-  it('returns no constraints for different ground constructors', () => {
-    const solution = expectOneSolution(fixtureSystem, query('different', [zero, successor]));
-
-    expect(solution.constraints).toEqual({ neq: [], not_con: [] });
-  });
-
-  it('returns no constraints when earlier bindings make the terms different', () => {
-    const solution = expectOneSolution(
-      fixtureSystem,
-      query('differentAfterBindings', [ref('left'), ref('right')], ['left', 'right']),
-    );
-
-    expect(solution.constraints).toEqual({ neq: [], not_con: [] });
-  });
-});
-
-describe('surfaced resolved prim_neq constraints', () => {
-  it('keeps a constraint with one bound side and one unbound side', () => {
+describe('prim_neq constraint resolution', () => {
+  it('should keep a constraint when only one side is bound', () => {
     const solution = expectOneSolution(
       fixtureSystem,
       query('differentWithBoundSide', [ref('left'), ref('right')], ['left', 'right']),
     );
 
     expect(solution.constraints.neq).toEqual([
-      {
-        a: zero,
-        b: { is: 'var', id: 'right', counter: 3 },
-      },
+      { a: zero, b: { is: 'var', id: 'right', counter: 3 } },
     ]);
   });
 
-  it('removes a constraint when later bindings make the terms different', () => {
-    const solution = expectOneSolution(
+  it('should clear a constraint when earlier or later bindings differ', () => {
+    const after = expectOneSolution(
+      fixtureSystem,
+      query('differentAfterBindings', [ref('left'), ref('right')], ['left', 'right']),
+    );
+    const before = expectOneSolution(
       fixtureSystem,
       query('differentBeforeBindings', [ref('left'), ref('right')], ['left', 'right']),
     );
 
-    expect(solution.constraints).toEqual({ neq: [], not_con: [] });
+    expect(after.constraints).toEqual({ neq: [], not_con: [] });
+    expect(before.constraints).toEqual({ neq: [], not_con: [] });
   });
 
-  it('rejects a constraint when later bindings make the terms equal', () => {
+  it('should reject a constraint when later bindings make the terms equal', () => {
     const solutions = expectSolutions(
       performQuery(
         fixtureSystem,
@@ -280,20 +233,20 @@ describe('surfaced resolved prim_neq constraints', () => {
   });
 });
 
-describe('top-level prim_neq query', () => {
-  it('returns no solutions for equal ground constructors', () => {
+describe('prim_neq top-level query', () => {
+  it('should fail for equal ground constructors', () => {
     const solutions = expectSolutions(performQuery(fixtureSystem, query('prim_neq', [zero, zero])));
 
     expect(solutions).toEqual([]);
   });
 
-  it('returns a solution without constraints for different ground constructors', () => {
+  it('should succeed without constraints for different ground constructors', () => {
     const solution = expectOneSolution(fixtureSystem, query('prim_neq', [zero, successor]));
 
     expect(solution.constraints).toEqual({ neq: [], not_con: [] });
   });
 
-  it('returns a solution with one constraint for two unbound variables', () => {
+  it('should surface one pending constraint for two unbound variables', () => {
     const solution = expectOneSolution(
       fixtureSystem,
       query('prim_neq', [ref('left'), ref('right')], ['left', 'right']),

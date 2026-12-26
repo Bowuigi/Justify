@@ -1,18 +1,12 @@
-import type { Derivation, Query, QueryResultSolution, System, Term, TermCon } from '@justify/core';
-import { describe, expect, it } from 'vitest';
+import { fc, it } from '@fast-check/vitest';
+import type { Query, System } from '@justify/core';
+import { describe, expect } from 'vitest';
 
 import { performQuery } from '../lib.ts';
+import { coreCon, derivationOf, expectSolutions, makeRelation, ref, rule } from './helpers.ts';
 
-function ref(to: string): Term {
-  return { is: 'ref', to };
-}
-
-function con(from: string, tag: string, args: Array<Term>): TermCon {
-  return { is: 'con', from, tag, args };
-}
-
-const zeroValue = con('value', 'zero', []);
-const successorValue = con('value', 'succ', [zeroValue]);
+const zeroValue = coreCon('value', 'zero', []);
+const successorValue = coreCon('value', 'succ', [zeroValue]);
 
 const fixtureSystem: System = {
   description: 'A minimal system for public query tests',
@@ -49,50 +43,40 @@ const fixtureSystem: System = {
     },
   },
   relations: {
-    value: {
-      description: 'A value is a zero or a successor',
-      tex_parts: [],
-      fixity: 'none',
-      arguments: [{ from: 'value', id: 'item', tex: 'v' }],
-      rules: [
-        {
-          rule: { id: 'zero', tex: 'Zero' },
-          variables: {},
-          literals: {},
-          patterns: { item: zeroValue },
-          premises: [],
-        },
-        {
-          rule: { id: 'succ', tex: 'Succ' },
-          variables: { value: 'v' },
-          literals: {},
-          patterns: {
-            item: con('value', 'succ', [ref('value')]),
-          },
-          premises: [{ relation: 'value', args: [ref('value')] }],
-        },
+    value: makeRelation(
+      'A value is a zero or a successor',
+      ['item'],
+      [
+        rule('zero', {}, { item: zeroValue }, []),
+        rule('succ', { value: 'v' }, { item: coreCon('value', 'succ', [ref('value')]) }, [
+          { relation: 'value', args: [ref('value')] },
+        ]),
       ],
-    },
-    pair: {
-      description: 'A pair of values',
-      tex_parts: [],
-      fixity: 'none',
-      arguments: [{ from: 'value', id: 'item', tex: 'v' }],
-      rules: [
-        {
-          rule: { id: 'pair', tex: 'Pair' },
-          variables: { left: 'l', right: 'r' },
-          literals: {},
-          patterns: {
-            item: con('value', 'pair', [ref('left'), ref('right')]),
-          },
-          premises: [
+    ),
+    pair: makeRelation(
+      'A pair of values',
+      ['item'],
+      [
+        rule(
+          'pair',
+          { left: 'l', right: 'r' },
+          { item: coreCon('value', 'pair', [ref('left'), ref('right')]) },
+          [
             { relation: 'value', args: [ref('left')] },
             { relation: 'value', args: [ref('right')] },
           ],
-        },
+        ),
       ],
-    },
+    ),
+    shadowed: makeRelation(
+      'A successor whose internal variable shares the query variable name',
+      ['arg'],
+      [
+        rule('shadow', { item: 'v' }, { arg: coreCon('value', 'succ', [ref('item')]) }, [
+          { relation: 'value', args: [ref('item')] },
+        ]),
+      ],
+    ),
     label: {
       description: 'A supported label',
       tex_parts: [],
@@ -118,87 +102,64 @@ const fixtureSystem: System = {
   },
 };
 
-const pairQuery = {
+const pairQuery: Query = {
   relation: 'pair',
   max_results: 1,
   variables: { item: 'v' },
   literals: {},
   args: [ref('item')],
-} satisfies Query;
+};
 
-const zeroQuery = {
+const zeroQuery: Query = {
   relation: 'value',
   max_results: 1,
   variables: {},
   literals: {},
   args: [zeroValue],
-} satisfies Query;
+};
 
-const successorQuery = {
+const successorQuery: Query = {
   relation: 'value',
   max_results: 1,
   variables: {},
   literals: {},
   args: [successorValue],
-} satisfies Query;
+};
 
-const limitedValueQuery = {
-  relation: 'value',
-  max_results: 2,
-  variables: { value: 'v' },
-  literals: {},
-  args: [ref('value')],
-} satisfies Query;
-
-const zeroLimitQuery = {
-  relation: 'value',
-  max_results: 0,
-  variables: { value: 'v' },
-  literals: {},
-  args: [ref('value')],
-} satisfies Query;
-
-const literalQuery = {
+const literalQuery: Query = {
   relation: 'label',
   max_results: 1,
   variables: { name: 'l' },
   literals: {},
   args: [ref('name')],
-} satisfies Query;
+};
 
-const unsupportedLiteralQuery = {
+const unsupportedLiteralQuery: Query = {
   relation: 'label',
   max_results: 1,
   variables: {},
   literals: { unknown: 'unknown' },
   args: [ref('unknown')],
-} satisfies Query;
+};
 
-const unboundReferenceQuery = {
+const shadowedQuery: Query = {
+  relation: 'shadowed',
+  max_results: 1,
+  variables: { item: 'v' },
+  literals: {},
+  args: [ref('item')],
+};
+
+const unboundReferenceQuery: Query = {
   relation: 'value',
   max_results: 1,
   variables: {},
   literals: {},
   args: [ref('missing')],
-} satisfies Query;
-
-function expectSolutions(result: Array<QueryResultSolution> | string): Array<QueryResultSolution> {
-  expect(typeof result).not.toBe('string');
-  if (typeof result === 'string') {
-    throw new TypeError(`Expected query solutions, but execution failed: ${result}`);
-  }
-  return result;
-}
-
-function derivationOf(solution: QueryResultSolution): Derivation {
-  if (solution.derivation === undefined) {
-    throw new Error('Expected a derivation.');
-  }
-  return solution.derivation;
-}
+};
 
 describe('performQuery result boundary', () => {
-  it('binds query variables to constructor terms', () => {
+  it('should bind query variables to constructor terms', () => {
     const solutions = expectSolutions(performQuery(fixtureSystem, pairQuery));
 
     expect(solutions).toHaveLength(1);
@@ -215,74 +176,78 @@ describe('performQuery result boundary', () => {
     });
   });
 
-  it('can return a literal binding', () => {
+  it('should return a literal binding when matched', () => {
     const solutions = expectSolutions(performQuery(fixtureSystem, literalQuery));
 
     expect(solutions).toHaveLength(1);
-    expect(solutions[0]?.variables).toEqual({
-      name: { is: 'lit', id: 'yes' },
-    });
+    expect(solutions[0]?.variables).toEqual({ name: { is: 'lit', id: 'yes' } });
     expect(derivationOf(solutions[0]!).rule).toBe('yes');
   });
 
-  it('does not expose internal rule variables', () => {
+  it('should not expose internal rule variables', () => {
     const solutions = expectSolutions(performQuery(fixtureSystem, pairQuery));
-    const pairSolution = solutions[0]!;
 
-    expect(Object.keys(pairSolution.variables)).toEqual(['item']);
-    expect(pairSolution.variables).not.toHaveProperty('left');
-    expect(pairSolution.variables).not.toHaveProperty('right');
+    expect(Object.keys(solutions[0]!.variables)).toEqual(['item']);
   });
 
-  it('returns no solutions when no rule matches', () => {
+  it('should keep the query variable binding when an internal rule variable shares its name', () => {
+    const solutions = expectSolutions(performQuery(fixtureSystem, shadowedQuery));
+
+    expect(solutions).toHaveLength(1);
+    expect(solutions[0]?.variables).toEqual({ item: successorValue });
+  });
+
+  it('should return no solutions when no rule matches', () => {
     const solutions = expectSolutions(performQuery(fixtureSystem, unsupportedLiteralQuery));
-
-    expect(solutions).toEqual([]);
-  });
-
-  it('returns no solutions when the result limit is zero', () => {
-    const solutions = expectSolutions(performQuery(fixtureSystem, zeroLimitQuery));
 
     expect(solutions).toEqual([]);
   });
 });
 
 describe('performQuery rule compilation', () => {
-  it('supports multiple rules', () => {
+  it('should support multiple rules and recursive derivations', () => {
     const zeroSolutions = expectSolutions(performQuery(fixtureSystem, zeroQuery));
     const successorSolutions = expectSolutions(performQuery(fixtureSystem, successorQuery));
+    const derivation = derivationOf(successorSolutions[0]!);
 
     expect(zeroSolutions[0]?.derivation?.rule).toBe('zero');
-    expect(successorSolutions[0]?.derivation?.rule).toBe('succ');
-  });
-
-  it('supports recursive relations', () => {
-    const solutions = expectSolutions(performQuery(fixtureSystem, successorQuery));
-    const derivation = derivationOf(solutions[0]!);
-
-    expect(derivation.relation).toBe('value');
+    expect(derivation.rule).toBe('succ');
     expect(derivation.premises[0]?.relation).toBe('value');
     expect(derivation.premises[0]?.rule).toBe('zero');
   });
 
-  it('supports multiple premises', () => {
+  it('should record multiple premises in order', () => {
     const solutions = expectSolutions(performQuery(fixtureSystem, pairQuery));
     const derivation = derivationOf(solutions[0]!);
 
     expect(derivation.rule).toBe('pair');
-    expect(derivation.premises).toHaveLength(2);
     expect(derivation.premises.map(premise => premise.relation)).toEqual(['value', 'value']);
   });
 
-  it('stops after the requested number of results', () => {
-    const solutions = expectSolutions(performQuery(fixtureSystem, limitedValueQuery));
+  it.prop([fc.integer({ min: 0, max: 6 })])(
+    'should return exactly max_results solutions with only query variables exposed',
+    maxResults => {
+      const valueQuery: Query = {
+        relation: 'value',
+        max_results: maxResults,
+        variables: { value: 'v' },
+        literals: {},
+        args: [ref('value')],
+      };
 
-    expect(solutions).toHaveLength(2);
-  });
+      const solutions = expectSolutions(performQuery(fixtureSystem, valueQuery));
+
+      expect(solutions).toHaveLength(maxResults);
+      for (const solution of solutions) {
+        expect(Object.keys(solution.variables)).toEqual(['value']);
+        expect(solution.derivation).toBeDefined();
+      }
+    },
+  );
 });
 
 describe('performQuery fatal errors', () => {
-  it('reports an unbound query reference', () => {
+  it('should report an unbound query reference as a fatal error string', () => {
     const result = performQuery(fixtureSystem, unboundReferenceQuery);
 
     expect(typeof result).toBe('string');

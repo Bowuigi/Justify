@@ -1,8 +1,18 @@
+import { fc, it } from '@fast-check/vitest';
 import type { Term as STerm } from '@justify/core';
-import { describe, expect, it } from 'vitest';
+import { describe, expect } from 'vitest';
 
-import { convertTermWithPool, eq, fresh, run, type VarPool } from '../mk.ts';
-import { con, lit, var_ } from './helpers.ts';
+import { conjN, convertTermWithPool, eq, fresh, run, type VarPool } from '../mk.ts';
+import {
+  con,
+  conContainingVarArb,
+  fromArb,
+  groundTermArb,
+  lit,
+  termArb,
+  var_,
+  varArb,
+} from './helpers.ts';
 
 function captureError(callback: () => unknown): unknown {
   try {
@@ -14,13 +24,13 @@ function captureError(callback: () => unknown): unknown {
 }
 
 describe('convertTermWithPool', () => {
-  it('converts a literal reference to a literal term', () => {
+  it('should convert a literal reference to a literal term', () => {
     const term = convertTermWithPool({ is: 'ref', to: 'var' }, {}, ['var']);
 
     expect(term).toEqual({ is: 'lit', id: 'var' });
   });
 
-  it('uses the existing variable from the pool', () => {
+  it('should return the existing variable instance from the pool', () => {
     const pooledVariable = var_('x', 3);
     const pool: VarPool = { x: pooledVariable };
 
@@ -28,10 +38,27 @@ describe('convertTermWithPool', () => {
 
     expect(term).toBe(pooledVariable);
   });
+
+  it('should throw UnboundIdentifierError with available names for an unbound reference', () => {
+    const pool: VarPool = { x: var_('x', 0) };
+
+    const error = captureError(() =>
+      convertTermWithPool({ is: 'ref', to: 'missing' }, pool, ['var']),
+    );
+
+    expect(error).toBeInstanceOf(Error);
+    expect(error).toMatchObject({
+      name: 'UnboundIdentifierError',
+      message: expect.stringContaining("Unbound identifier 'missing'"),
+      variable: 'missing',
+      variableList: ['x'],
+      literalList: ['var'],
+    });
+  });
 });
 
 describe('convertTermWithPool constructors', () => {
-  it('converts nested constructor arguments', () => {
+  it('should recursively convert nested constructor arguments', () => {
     const pooledVariable = var_('x', 3);
     const pool: VarPool = { x: pooledVariable };
     const sterm: STerm = {
@@ -71,36 +98,8 @@ describe('convertTermWithPool constructors', () => {
   });
 });
 
-describe('convertTermWithPool errors', () => {
-  it('reports an unbound identifier with its available names', () => {
-    const pool: VarPool = { x: var_('x', 0) };
-
-    const error = captureError(() =>
-      convertTermWithPool({ is: 'ref', to: 'missing' }, pool, ['var']),
-    );
-
-    expect(error).toBeInstanceOf(Error);
-    expect(error).toMatchObject({
-      name: 'UnboundIdentifierError',
-      message: expect.stringContaining("Unbound identifier 'missing'"),
-      variable: 'missing',
-      variableList: ['x'],
-      literalList: ['var'],
-    });
-  });
-});
-
-describe('eq with variables and literals', () => {
-  it('succeeds for identical variables without adding a substitution', () => {
-    const x = var_('x', 0);
-
-    const solutions = run(1, eq(x, x));
-
-    expect(solutions).toHaveLength(1);
-    expect(solutions[0]?.subst.data).toEqual([]);
-  });
-
-  it('binds a variable to another term', () => {
+describe('eq unification', () => {
+  it('should bind a variable to another term', () => {
     const x = var_('x', 0);
     const y = var_('y', 1);
 
@@ -110,36 +109,11 @@ describe('eq with variables and literals', () => {
     expect(solutions[0]?.subst.data).toEqual([{ key: x, value: y }]);
   });
 
-  it('succeeds for matching literals', () => {
-    const solutions = run(1, eq(lit('var'), lit('var')));
-
-    expect(solutions).toHaveLength(1);
-    expect(solutions[0]?.subst.data).toEqual([]);
-  });
-
-  it('fails for mismatched literals', () => {
-    const solutions = run(1, eq(lit('var'), lit('false')));
-
-    expect(solutions).toHaveLength(0);
-  });
-});
-
-describe('eq with constructors', () => {
-  it('succeeds for matching constructors', () => {
-    const left = con('term', 'unit', []);
-    const right = con('term', 'unit', []);
-
-    const solutions = run(1, eq(left, right));
-
-    expect(solutions).toHaveLength(1);
-    expect(solutions[0]?.subst.data).toEqual([]);
-  });
-
-  it('unifies variables inside nested constructors', () => {
+  it('should unify variables inside nested constructors', () => {
     const x = var_('x', 0);
     const y = var_('y', 1);
-    const left = con('term', 'pair', [x, con('term', 'pair', [y])]);
-    const right = con('term', 'pair', [lit('first'), con('term', 'pair', [lit('second')])]);
+    const left = con('term', 'pair', [x, con('term', 'succ', [y])]);
+    const right = con('term', 'pair', [lit('first'), con('term', 'succ', [lit('second')])]);
 
     const solutions = run(1, eq(left, right));
 
@@ -150,7 +124,24 @@ describe('eq with constructors', () => {
     ]);
   });
 
-  it('fails for constructors with different tags', () => {
+  it('should stop unifying remaining arguments after an earlier argument fails', () => {
+    const left = con('term', 'pair', [lit('a'), var_('x', 0)]);
+    const right = con('term', 'pair', [lit('b'), var_('y', 1)]);
+
+    const solutions = run(1, eq(left, right));
+
+    expect(solutions).toEqual([]);
+  });
+});
+
+describe('eq failures and occurs check', () => {
+  it('should fail for mismatched literals', () => {
+    const solutions = run(1, eq(lit('var'), lit('false')));
+
+    expect(solutions).toHaveLength(0);
+  });
+
+  it('should fail for constructors with different tags', () => {
     const left = con('term', 'unit', []);
     const right = con('term', 'pair', []);
 
@@ -159,110 +150,64 @@ describe('eq with constructors', () => {
     expect(solutions).toHaveLength(0);
   });
 
-  it('fails for nested constructors with different tags', () => {
-    const left = con('term', 'pair', [con('term', 'unit', [])]);
-    const right = con('term', 'pair', [con('term', 'pair', [])]);
+  it('should fail for an indirect nested recursive binding', () => {
+    const x = var_('x', 0);
+    const y = var_('y', 1);
+    const recursive = con('term', 'succ', [con('term', 'succ', [x])]);
+
+    const solutions = run(1, conjN(eq(x, y), eq(y, recursive)));
+
+    expect(solutions).toEqual([]);
+  });
+});
+
+describe('eq properties', () => {
+  it.prop([termArb])('should satisfy reflexivity with an empty substitution', term => {
+    const solutions = run(1, eq(term, term));
+
+    expect(solutions).toHaveLength(1);
+    expect(solutions[0]?.subst.data).toEqual([]);
+  });
+
+  it.prop([termArb, termArb])('should satisfy symmetry of unifiability', (left, right) => {
+    const forward = run(1, eq(left, right));
+    const backward = run(1, eq(right, left));
+
+    expect(forward.length).toBe(backward.length);
+  });
+
+  it.prop([termArb, termArb])(
+    'should satisfy idempotence without adding extra bindings',
+    (left, right) => {
+      const once = run(1, eq(left, right));
+      const twice = run(1, conjN(eq(left, right), eq(left, right)));
+
+      expect(twice.map(sol => sol.subst.data)).toEqual(once.map(sol => sol.subst.data));
+    },
+  );
+
+  it.prop([varArb.chain(target => fc.tuple(fc.constant(target), conContainingVarArb(target)))])(
+    'should reject every direct or nested occurs-check cycle',
+    ([target, recursive]) => {
+      const solutions = run(1, eq(target, recursive));
+
+      expect(solutions).toEqual([]);
+    },
+  );
+
+  it.prop([groundTermArb, fromArb])('should fail when constructor sources differ', (arg, from) => {
+    const otherFrom = from === 'other' ? 'term' : 'other';
+    const left = con(from, 'succ', [arg]);
+    const right = con(otherFrom, 'succ', [arg]);
 
     const solutions = run(1, eq(left, right));
 
-    expect(solutions).toHaveLength(0);
+    expect(solutions).toEqual([]);
   });
 });
 
-describe('eq with the occurs check', () => {
-  it('fails instead of throwing for a direct recursive binding', () => {
-    const x = var_('x', 0);
-    const recursive = con('term', 'pair', [x]);
-
-    expect(run(1, eq(x, recursive))).toHaveLength(0);
-  });
-
-  it('fails instead of throwing for an indirect nested recursive binding', () => {
-    const x = var_('x', 0);
-    const y = var_('y', 1);
-    const [solution] = run(1, eq(x, y));
-    const recursive = con('term', 'pair', [con('term', 'pair', [x])]);
-
-    expect(solution).toBeDefined();
-    expect(eq(y, recursive)(solution!)).toMatchObject({ is: 'nil' });
-  });
-});
-
-describe('fresh pool creation', () => {
-  it('creates one pooled variable for every requested identifier', () => {
-    let pool: VarPool = {};
-
-    run(
-      1,
-      fresh(['x', 'y'], createdPool => {
-        pool = createdPool;
-        return eq(createdPool.x!, createdPool.x!);
-      }),
-    );
-
-    expect(pool).toMatchInlineSnapshot(`
-      {
-        "x": {
-          "counter": 0,
-          "id": "x",
-          "is": "var",
-        },
-        "y": {
-          "counter": 1,
-          "id": "y",
-          "is": "var",
-        },
-      }
-    `);
-  });
-});
-
-describe('fresh counter allocation', () => {
-  it('allocates consecutive counters to pooled variables', () => {
-    let pool: VarPool = {};
-
-    run(
-      1,
-      fresh(['first', 'second'], createdPool => {
-        pool = createdPool;
-        return eq(createdPool.first!, createdPool.first!);
-      }),
-    );
-
-    expect(pool).toMatchInlineSnapshot(`
-      {
-        "first": {
-          "counter": 0,
-          "id": "first",
-          "is": "var",
-        },
-        "second": {
-          "counter": 1,
-          "id": "second",
-          "is": "var",
-        },
-      }
-    `);
-  });
-});
-
-describe('fresh state management', () => {
-  it('updates the state counter after allocating the pool', () => {
-    const solutions = run(
-      1,
-      fresh(['x', 'y'], pool => eq(pool.x!, pool.x!)),
-    );
-
-    expect(solutions.map(solution => solution.counter)).toMatchInlineSnapshot(`
-      [
-        2,
-      ]
-    `);
-  });
-});
-
-describe('fresh variable identity', () => {
-  it('keeps variables from separate fresh scopes distinct', () => {
+describe('fresh', () => {
+  it('should keep variables from separate fresh scopes distinct', () => {
     let outerPool: VarPool = {};
     let innerPool: VarPool = {};
 
@@ -277,24 +222,26 @@ describe('fresh variable identity', () => {
       }),
     );
 
-    expect(outerPool.x!).not.toBe(innerPool.x!);
-    expect({
-      outer: outerPool.x!,
-      inner: innerPool.x!,
-    }).toMatchInlineSnapshot(`
-      {
-        "inner": {
-          "counter": 1,
-          "id": "x",
-          "is": "var",
-        },
-        "outer": {
-          "counter": 0,
-          "id": "x",
-          "is": "var",
-        },
-      }
-    `);
+    expect(outerPool.x).toEqual(var_('x', 0));
+    expect(innerPool.x).toEqual(var_('x', 1));
     expect(solutions[0]?.subst.data).toEqual([{ key: outerPool.x!, value: innerPool.x! }]);
   });
+
+  it.prop([fc.uniqueArray(fc.constantFrom('a', 'b', 'c', 'd', 'e'))])(
+    'should allocate consecutive counters and advance state counter',
+    ids => {
+      let capturedPool: VarPool = {};
+
+      const solutions = run(
+        1,
+        fresh(ids, pool => {
+          capturedPool = pool;
+          return conjN();
+        }),
+      );
+
+      expect(solutions[0]?.counter).toBe(ids.length);
+      expect(ids.map(id => capturedPool[id])).toEqual(ids.map((id, index) => var_(id, index)));
+    },
+  );
 });

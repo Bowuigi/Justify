@@ -1,0 +1,131 @@
+{
+  "solutions": [
+    {
+      "variables": {
+        "p": {
+          "is": "con",
+          "from": "number",
+          "tag": "zero",
+          "args": []
+        },
+        "q": {
+          "is": "con",
+          "from": "number",
+          "tag": "zero",
+          "args": []
+        }
+      },
+      "derivation": {
+        "rule": "base",
+        "relation": "equal",
+        "args": [
+          {
+            "is": "con",
+            "from": "number",
+            "tag": "zero",
+            "args": []
+          },
+          {
+            "is": "con",
+            "from": "number",
+            "tag": "zero",
+            "args": []
+          }
+        ],
+        "premises": []
+      },
+      "constraints": {
+        "neq": [],
+        "not_con": []
+      }
+    },
+    {
+      "variables": {
+        "p": {
+          "is": "con",
+          "from": "number",
+          "tag": "succ",
+          "args": [
+            {
+              "is": "con",
+              "from": "number",
+              "tag": "zero",
+              "args": []
+            }
+          ]
+        },
+        "q": {
+          "is": "con",
+          "from": "number",
+          "tag": "succ",
+          "args": [
+            {
+              "is": "con",
+              "from": "number",
+              "tag": "zero",
+              "args": []
+            }
+          ]
+        }
+      },
+      "derivation": {
+        "rule": "ind",
+        "relation": "equal",
+        "args": [
+          {
+            "is": "con",
+            "from": "number",
+            "tag": "succ",
+            "args": [
+              {
+                "is": "con",
+                "from": "number",
+                "tag": "zero",
+                "args": []
+              }
+            ]
+          },
+          {
+            "is": "con",
+            "from": "number",
+            "tag": "succ",
+            "args": [
+              {
+                "is": "con",
+                "from": "number",
+                "tag": "zero",
+                "args": []
+              }
+            ]
+          }
+        ],
+        "premises": [
+          {
+            "rule": "base",
+            "relation": "equal",
+            "args": [
+              {
+                "is": "con",
+                "from": "number",
+                "tag": "zero",
+                "args": []
+              },
+              {
+                "is": "con",
+                "from": "number",
+                "tag": "zero",
+                "args": []
+              }
+            ],
+            "premises": []
+          }
+        ]
+      },
+      "constraints": {
+        "neq": [],
+        "not_con": []
+      }
+    }
+  ],
+  "count": 2
+}

@@ -1,0 +1,143 @@
+{
+  "description": "Starter System, natural numbers",
+  "syntax": {
+    "number": {
+      "description": "Natural number",
+      "grammar": [
+        {
+          "id": "zero",
+          "description": "Number zero",
+          "fixity": "none",
+          "arguments": [],
+          "tex_parts": ["0"]
+        },
+        {
+          "id": "succ",
+          "description": "Successor function, equivalent to $n \\mapsto n+1$",
+          "fixity": "prefix",
+          "arguments": [
+            {
+              "id": "n",
+              "tex": "n",
+              "from": "number"
+            }
+          ],
+          "tex_parts": ["S"]
+        }
+      ],
+      "suggestions": ["n", "m", "k"]
+    }
+  },
+  "relations": {
+    "add": {
+      "description": "Natural number $n$ plus $m$ is syntactically equal to $k$",
+      "rules": [
+        {
+          "rule": {
+            "id": "base",
+            "tex": "Base"
+          },
+          "variables": {
+            "x": "x"
+          },
+          "literals": {},
+          "premises": [],
+          "patterns": {
+            "n": {
+              "is": "ref",
+              "to": "x"
+            },
+            "m": {
+              "is": "con",
+              "from": "number",
+              "tag": "zero",
+              "args": []
+            },
+            "k": {
+              "is": "ref",
+              "to": "x"
+            }
+          }
+        },
+        {
+          "rule": {
+            "id": "ind",
+            "tex": "Ind"
+          },
+          "variables": {
+            "x": "x",
+            "y": "y",
+            "z": "z"
+          },
+          "literals": {},
+          "premises": [
+            {
+              "relation": "add",
+              "args": [
+                {
+                  "is": "ref",
+                  "to": "x"
+                },
+                {
+                  "is": "ref",
+                  "to": "y"
+                },
+                {
+                  "is": "ref",
+                  "to": "z"
+                }
+              ]
+            }
+          ],
+          "patterns": {
+            "n": {
+              "is": "ref",
+              "to": "x"
+            },
+            "m": {
+              "is": "con",
+              "from": "number",
+              "tag": "succ",
+              "args": [
+                {
+                  "is": "ref",
+                  "to": "y"
+                }
+              ]
+            },
+            "k": {
+              "is": "con",
+              "from": "number",
+              "tag": "succ",
+              "args": [
+                {
+                  "is": "ref",
+                  "to": "z"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "fixity": "infix",
+      "arguments": [
+        {
+          "id": "n",
+          "tex": "n",
+          "from": "number"
+        },
+        {
+          "id": "m",
+          "tex": "m",
+          "from": "number"
+        },
+        {
+          "id": "k",
+          "tex": "k",
+          "from": "number"
+        }
+      ],
+      "tex_parts": ["+", "="]
+    }
+  }
+}

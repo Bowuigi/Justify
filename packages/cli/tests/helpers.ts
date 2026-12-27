@@ -7,8 +7,8 @@ import { stripVTControlCharacters } from 'node:util';
 import { afterEach, beforeEach, vi } from 'vitest';
 
 export const repoRoot = path.resolve(import.meta.dirname, '../../..');
-export const natSystem = path.join(repoRoot, 'examples/nat/system.json');
-export const natQueryEqual = path.join(repoRoot, 'examples/nat/query-equal.json');
+export const natSystem = path.join(repoRoot, 'examples/nat/system.jtf.json');
+export const natQueryEqual = path.join(repoRoot, 'examples/nat/query-equal.jtf.json');
 export const baseMarkdown = path.join(repoRoot, 'packages/playground/base-system.jtf.md');
 
 export interface StreamSnapshot {

@@ -16,8 +16,8 @@ interface SpawnResult {
 }
 
 const cliEntry = path.join(repoRoot, 'packages/cli/main.ts');
-const stlcSystem = path.join(repoRoot, 'examples/stlc-unit/system.json');
-const stlcQuerySimple = path.join(repoRoot, 'examples/stlc-unit/query-simple.json');
+const stlcSystem = path.join(repoRoot, 'examples/stlc-unit/system.jtf.json');
+const stlcQuerySimple = path.join(repoRoot, 'examples/stlc-unit/query-simple.jtf.json');
 
 let tempDir: string | undefined;
 

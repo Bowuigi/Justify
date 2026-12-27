@@ -77,8 +77,8 @@ function naturalNumber(value: number): DerivationTermCon {
 describe('canonical natural-number examples', () => {
   it('should infer natural-number equality', async () => {
     const { system, query } = await loadExample(
-      'examples/nat/system.json',
-      'examples/nat/query-equal.json',
+      'examples/nat/system.jtf.json',
+      'examples/nat/query-equal.jtf.json',
     );
 
     const solutions = expectSolutions(performQuery(system, query));
@@ -98,8 +98,8 @@ describe('canonical natural-number examples', () => {
 
   it('should infer natural-number multiplication', async () => {
     const { system, query } = await loadExample(
-      'examples/nat/system.json',
-      'examples/nat/query-multiply.json',
+      'examples/nat/system.jtf.json',
+      'examples/nat/query-multiply.jtf.json',
     );
 
     const solutions = expectSolutions(performQuery(system, query));
@@ -118,8 +118,8 @@ describe('canonical natural-number examples', () => {
 describe('canonical stlc-unit type checking', () => {
   it('should type-check a simple lambda term', async () => {
     const { system, query } = await loadExample(
-      'examples/stlc-unit/system.json',
-      'examples/stlc-unit/query-simple.json',
+      'examples/stlc-unit/system.jtf.json',
+      'examples/stlc-unit/query-simple.jtf.json',
     );
 
     const solutions = expectSolutions(performQuery(system, query));
@@ -140,8 +140,8 @@ describe('canonical stlc-unit type checking', () => {
 
   it('should type-check an application term', async () => {
     const { system, query } = await loadExample(
-      'examples/stlc-unit/system.json',
-      'examples/stlc-unit/query-apply.json',
+      'examples/stlc-unit/system.jtf.json',
+      'examples/stlc-unit/query-apply.jtf.json',
     );
 
     const solutions = expectSolutions(performQuery(system, query));
@@ -165,8 +165,8 @@ describe('canonical stlc-unit type checking', () => {
 describe('canonical stlc-unit context membership', () => {
   it('should find context members', async () => {
     const { system, query } = await loadExample(
-      'examples/stlc-unit/system.json',
-      'examples/stlc-unit/query-member.json',
+      'examples/stlc-unit/system.jtf.json',
+      'examples/stlc-unit/query-member.jtf.json',
     );
 
     const solutions = expectSolutions(performQuery(system, query));
@@ -189,8 +189,8 @@ describe('canonical stlc-unit context membership', () => {
 describe('canonical stlc-unit open-ended judging', () => {
   it('should judge open-ended terms', async () => {
     const { system, query } = await loadExample(
-      'examples/stlc-unit/system.json',
-      'examples/stlc-unit/query-judge.json',
+      'examples/stlc-unit/system.jtf.json',
+      'examples/stlc-unit/query-judge.jtf.json',
     );
 
     const solutions = expectSolutions(performQuery(system, query));
@@ -213,8 +213,8 @@ describe('canonical stlc-unit open-ended judging', () => {
     'should prune infinite-type branches instead of aborting with max_results %i',
     async maxResults => {
       const { system, query } = await loadExample(
-        'examples/stlc-unit/system.json',
-        'examples/stlc-unit/query-judge.json',
+        'examples/stlc-unit/system.jtf.json',
+        'examples/stlc-unit/query-judge.jtf.json',
       );
 
       const solutions = expectSolutions(

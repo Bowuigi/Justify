@@ -75,3 +75,8 @@ awk -f "${script_dir}/generate-fused-traversal-for-validator.awk" ../modules/*.t
 cd ../../.. || exit 1
 
 npx oxfmt packages/*/codegen/
+
+echo '--- Updating golden files under examples/ ---'
+
+node "${script_dir}/update-goldens.ts"
+npx oxfmt examples/

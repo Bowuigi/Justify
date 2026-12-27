@@ -135,6 +135,7 @@ member x t (extend ctx x t)
 ? x, y, t1 as \tau, t2 as \sigma, ctx as \Gamma
 
 member x t1 ctx
+prim_neq x y
 ----------------------------- [Next] next
 member x t1 (extend ctx y t2)
 ```

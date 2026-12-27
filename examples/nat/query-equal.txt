@@ -1,0 +1,13 @@
+Bindings
+  p = zero()
+  q = zero()
+Derivation
+[base] equal(zero(), zero())
+
+Bindings
+  p = succ(zero())
+  q = succ(zero())
+Derivation
+[ind] equal(succ(zero()), succ(zero()))
+│ [base] equal(zero(), zero())
+

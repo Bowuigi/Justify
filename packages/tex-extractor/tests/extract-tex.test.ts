@@ -106,7 +106,7 @@ describe('extractTeX relations', () => {
 
 describe('extractTeX canonical examples', () => {
   it('should preserve every constructor, relation, and rule in the canonical nat example', async () => {
-    const system = await loadSystem('examples/nat/system.json');
+    const system = await loadSystem('examples/nat/system.jtf.json');
 
     const output = extractTeX(system);
 
@@ -121,7 +121,7 @@ describe('extractTeX canonical examples', () => {
   });
 
   it('should preserve every constructor and relation in the canonical stlc-unit example', async () => {
-    const system = await loadSystem('examples/stlc-unit/system.json');
+    const system = await loadSystem('examples/stlc-unit/system.jtf.json');
 
     const output = extractTeX(system);
 

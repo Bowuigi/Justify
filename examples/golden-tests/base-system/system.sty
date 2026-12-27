@@ -1,0 +1,31 @@
+% Bindings from namespace 'grammar'
+\newcommand{\jgNumberZero}[0]{0}
+\newcommand{\jgNumberSucc}[1]{S #1}
+% Bindings from namespace 'relation'
+\newcommand{\jrPrimNeq}[2]{#1 \neq #2}
+\newcommand{\jrPrimNotCon}[2]{#2 \not\equiv #1}
+\newcommand{\jrAdd}[3]{#1 + #2 = #3}
+% Bindings from namespace 'relationDescription'
+\newcommand{\jrdAdd}[0]{
+        \boxed{
+          \begin{array}{c}
+          \jrAdd{n}{m}{k} \\
+          \text{Natural number $n$ plus $m$ is syntactically equal to $k$}
+          \end{array}
+        }}
+% Bindings from namespace 'relationRule'
+\newcommand{\jrrAddBase}[0]{\jyInfer{Base}{}{\jrAdd{x}{\jgNumberZero{}}{x}}}
+\newcommand{\jrrAddInd}[0]{\jyInfer{Ind}{\jrAdd{x}{y}{z}}{\jrAdd{x}{\jgNumberSucc{y}}{\jgNumberSucc{z}}}}
+% Bindings from namespace 'relationRuleset'
+\newcommand{\jrrsAdd}[0]{\jrrAddBase \allowbreak \qquad \jrrAddInd}
+% Bindings from namespace 'system'
+\newcommand{\jyDescription}[0]{\text{Starter System, natural numbers}}
+\newcommand{\jyInfer}[3]{\dfrac{\begin{array}{l} #2 \end{array}}{ #3 } \, \text{[#1]}}
+\newcommand{\jyTree}[3]{\dfrac{\begin{array}{c} #2 \end{array}}{ #3 } \, \text{[#1]}}
+\newcommand{\jyGrammar}[0]{
+  \begin{array}{rll}
+    & & \textbf{Natural number} \\
+    n , m , k \mathrel{::=} & \jgNumberZero{} & \text{Number zero} \\
+    \mid & \jgNumberSucc{n} & \text{Successor function, equivalent to $n \mapsto n+1$}
+  \end{array}}
+

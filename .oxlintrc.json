@@ -82,7 +82,8 @@
         },
         "allowArrowFunctions": true
       }
-    ]
+    ],
+    "no-use-before-define": ["error", "nofunc"]
   },
   "env": {
     "builtin": true,
@@ -140,7 +141,11 @@
         "**/*.spec.tsx"
       ],
       "rules": {
-        "justify/no-stryker-sentinel": "error"
+        "justify/no-stryker-sentinel": "error",
+        "max-lines-per-function": [
+          "error",
+          { "max": 60, "skipBlankLines": true, "skipComments": true }
+        ]
       }
     }
   ]

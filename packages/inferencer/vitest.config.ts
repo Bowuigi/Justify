@@ -4,5 +4,9 @@ export default defineConfig({
   test: {
     name: 'inferencer',
     setupFiles: ['../../test-setup.ts'],
+    mockReset: true,
+    unstubEnvs: true,
+    unstubGlobals: true,
+    restoreMocks: true,
   },
 });

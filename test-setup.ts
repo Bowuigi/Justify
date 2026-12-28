@@ -2,8 +2,15 @@ import { fc } from '@fast-check/vitest';
 
 const globalParameters: fc.GlobalParameters = {};
 
-// Pin only under Stryker; keep random seeds for normal runs.
-if (process.env.STRYKER_MUTATOR_WORKER !== undefined) {
+// Pin seed when FAST_CHECK_SEED is set, or under Stryker; keep random seeds for normal runs.
+const rawSeed = process.env.FAST_CHECK_SEED;
+if (rawSeed !== undefined) {
+  const seed = Number(rawSeed);
+  if (rawSeed.trim() === '' || !Number.isSafeInteger(seed)) {
+    throw new Error(`FAST_CHECK_SEED must be an integer, got "${rawSeed}"`);
+  }
+  globalParameters.seed = seed;
+} else if (process.env.STRYKER_MUTATOR_WORKER !== undefined) {
   globalParameters.seed = 2026;
 }
 

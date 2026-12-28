@@ -3,7 +3,6 @@ import type { Diagnostic, Query, QueryResult } from '@justify/core';
 
 declare module 'vitest' {
   interface Matchers<R, T> {
-    /// Validator
     toBeAValidSystem: () => R;
     toHaveAValidQuery: (query: Query) => R;
     toHaveAValidQueryResult: (queryResult: QueryResult) => R;

@@ -26,5 +26,6 @@
       "react-dom/*": ["./node_modules/preact/compat/"]
     }
   },
-  "include": ["vitest.d.ts", "test-setup.ts", "scripts/update-goldens.ts", "packages/**/*.ts"]
+  "include": ["test-setup.ts", "scripts/update-goldens.ts", "packages/**/*.ts"],
+  "exclude": ["packages/validator/**"]
 }

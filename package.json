@@ -10,7 +10,7 @@
     "fmt:check": "oxfmt --check",
     "lint": "oxlint",
     "lint:fix": "oxlint --fix",
-    "mutate": "stryker run --incremental",
+    "mutate": "stryker run",
     "prepare": "husky",
     "test": "vitest",
     "test:coverage": "vitest --coverage",

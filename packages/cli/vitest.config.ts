@@ -5,5 +5,9 @@ export default defineConfig({
     name: 'cli',
     testTimeout: 30_000,
     setupFiles: ['../../test-setup.ts'],
+    mockReset: true,
+    unstubEnvs: true,
+    unstubGlobals: true,
+    restoreMocks: true,
   },
 });

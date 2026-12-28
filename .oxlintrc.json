@@ -107,7 +107,7 @@
       }
     },
     {
-      "files": ["test-setup.ts"],
+      "files": ["test-setup.ts", "packages/*/test-setup.ts"],
       "env": {
         "node": true
       }

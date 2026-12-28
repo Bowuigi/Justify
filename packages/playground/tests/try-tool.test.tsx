@@ -288,6 +288,11 @@ describe('TryTool outcomes and error retention', () => {
     typeQuery(whitespace);
 
     expect(screen.getByText(/Enter a Query to get started/)).toBeInTheDocument();
+    if (whitespace === '') {
+      expect(clearButton()).toBeDisabled();
+    } else {
+      expect(clearButton()).toBeEnabled();
+    }
     expect(performed.performQuery).not.toHaveBeenCalled();
     unmount();
   });

@@ -121,9 +121,12 @@ describe('DiagnosticCard origins', () => {
     ({ origin, source, msg, label }) => {
       render(<DiagnosticCard diagnostic={minimalDiagnostic(origin, source, msg)} />);
 
+      const alert = screen.getByRole('alert');
       expect(screen.getByText(label)).toBeInTheDocument();
-      expect(screen.getByRole('alert')).toHaveTextContent(msg);
+      expect(alert).toHaveTextContent(msg);
       expect(screen.queryByRole('list')).not.toBeInTheDocument();
+      // Only the message row and origin badge should render (no empty hints or related-location wrappers).
+      expect(alert.children).toHaveLength(2);
     },
   );
 });

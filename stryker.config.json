@@ -12,7 +12,7 @@
   "coverageAnalysis": "perTest",
   "disableTypeChecks": false,
   "incremental": true,
-  "ignoreStatic": true,
+  "ignoreStatic": false,
   "dryRunTimeoutMinutes": 10,
   "concurrency": 2,
   "thresholds": {

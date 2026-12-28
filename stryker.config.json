@@ -8,6 +8,7 @@
     "related": true
   },
   "checkers": ["typescript"],
+  "tsconfigFile": "tsconfig.stryker.json",
   "coverageAnalysis": "perTest",
   "disableTypeChecks": false,
   "incremental": true,

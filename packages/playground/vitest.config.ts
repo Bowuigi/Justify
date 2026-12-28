@@ -4,8 +4,7 @@ export default defineConfig({
   test: {
     name: 'playground',
     environment: 'jsdom',
-    // `vmThreads` shares externalized Node module caches across files even with isolate: true.
-    pool: 'vmThreads',
+    pool: 'threads',
     setupFiles: ['../../test-setup.ts', './test-setup.ts'],
     exclude: ['e2e/**', 'node_modules/**'],
     mockReset: true,

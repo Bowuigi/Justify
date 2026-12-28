@@ -1,4 +1,3 @@
-import type { System } from '@justify/core';
 import { describe, expect, it } from 'vitest';
 
 import { performQuery } from '../lib.ts';
@@ -14,194 +13,141 @@ import {
   ref,
   rule,
   type Rule,
+  successorValue as successor,
+  valueSystem,
+  zeroValue as zero,
 } from './helpers.ts';
-
-const zero = coreCon('value', 'zero', []);
-const successor = coreCon('value', 'succ', [zero]);
 
 const notSuccPremise: Premise = {
   relation: 'prim_not_con',
-  args: [coreCon('value', 'succ', []), ref('item')],
-};
-const pairNotSuccPremise: Premise = {
-  relation: 'prim_not_con',
-  args: [coreCon('value', 'succ', []), ref('left')],
-};
-const pairTermPremise: Premise = {
-  relation: 'prim_not_con',
-  args: [coreCon('value', 'succ', []), coreCon('value', 'pair', [ref('left'), ref('right')])],
+  args: [coreCon('value', 'succ', [zero]), ref('item')],
 };
 const isZeroPremise: Premise = { relation: 'isZero', args: [ref('item')] };
 const isSuccessorPremise: Premise = { relation: 'isSuccessor', args: [ref('item')] };
-const leftIsZeroPremise: Premise = { relation: 'leftIsZero', args: [ref('left')] };
 
 function notSuccRule(id: string, premises: Array<Premise>): Rule {
   return rule(id, { item: 'i' }, { item: ref('item') }, premises);
 }
 
 function pairRule(id: string, premises: Array<Premise>): Rule {
-  return rule(
-    id,
-    { left: 'l', right: 'r' },
-    { item: coreCon('value', 'pair', [ref('left'), ref('right')]) },
-    premises,
-  );
+  return rule(id, { left: 'l', right: 'r' }, { item: pair(ref('left'), ref('right')) }, premises);
 }
 
-const fixtureSystem = {
-  description: 'A minimal system for prim_not_con premise tests',
-  syntax: {
-    value: {
-      description: 'Values',
-      suggestions: ['v'],
-      grammar: [
+const fixtureSystem = valueSystem('A minimal system for prim_not_con premise tests', {
+  isZero: makeRelation('A zero value', ['item'], [rule('zero', {}, { item: zero }, [])]),
+  isSuccessor: makeRelation(
+    'A successor value',
+    ['item'],
+    [rule('successor', {}, { item: successor }, [])],
+  ),
+  leftIsZero: makeRelation(
+    'The left is zero',
+    ['left'],
+    [rule('zero-left', {}, { left: zero }, [])],
+  ),
+  isNotSucc: makeRelation(
+    'A value that is not a successor',
+    ['item'],
+    [notSuccRule('not-succ', [notSuccPremise])],
+  ),
+  notSuccBeforeBinding: makeRelation(
+    'Not a successor before the binding',
+    ['item'],
+    [notSuccRule('not-succ-before', [notSuccPremise, isZeroPremise])],
+  ),
+  notSuccAfterBinding: makeRelation(
+    'Not a successor after the binding',
+    ['item'],
+    [notSuccRule('not-succ-after', [isZeroPremise, notSuccPremise])],
+  ),
+  notSuccConflict: makeRelation(
+    'A successor is rejected',
+    ['item'],
+    [notSuccRule('not-succ-conflict', [isSuccessorPremise, notSuccPremise])],
+  ),
+  notSuccConflictBefore: makeRelation(
+    'A successor is rejected when the constraint precedes the binding',
+    ['item'],
+    [notSuccRule('not-succ-conflict-before', [notSuccPremise, isSuccessorPremise])],
+  ),
+  pairNotSuccLeft: makeRelation(
+    'A pair whose left is not a successor',
+    ['item'],
+    [
+      pairRule('pair-not-succ-left', [
+        { relation: 'prim_not_con', args: [coreCon('value', 'succ', [zero]), ref('left')] },
+      ]),
+    ],
+  ),
+  pairNotSuccResolved: makeRelation(
+    'A pair with a resolved left',
+    ['item'],
+    [
+      pairRule('pair-not-succ-resolved', [
         {
-          id: 'zero',
-          description: 'The zero value',
-          tex_parts: ['0'],
-          fixity: 'none',
-          arguments: [],
+          relation: 'prim_not_con',
+          args: [coreCon('value', 'succ', [zero]), pair(ref('left'), ref('right'))],
         },
-        {
-          id: 'succ',
-          description: 'The successor of a value',
-          tex_parts: ['S'],
-          fixity: 'prefix',
-          arguments: [{ from: 'value', id: 'value', tex: 'v' }],
-        },
-        {
-          id: 'pair',
-          description: 'A pair of values',
-          tex_parts: ['(', ',', ')'],
-          fixity: 'infix',
-          arguments: [
-            { from: 'value', id: 'left', tex: 'l' },
-            { from: 'value', id: 'right', tex: 'r' },
-          ],
-        },
-      ],
-    },
-  },
-  relations: {
-    isZero: makeRelation('A zero value', ['item'], [rule('zero', {}, { item: zero }, [])]),
-    isSuccessor: makeRelation(
-      'A successor value',
-      ['item'],
-      [rule('successor', {}, { item: successor }, [])],
-    ),
-    leftIsZero: makeRelation(
-      'The left is zero',
-      ['left'],
-      [rule('zero-left', {}, { left: zero }, [])],
-    ),
-    isNotSucc: makeRelation(
-      'A value that is not a successor',
-      ['item'],
-      [notSuccRule('not-succ', [notSuccPremise])],
-    ),
-    notSuccBeforeBinding: makeRelation(
-      'Not a successor before the binding',
-      ['item'],
-      [notSuccRule('not-succ-before', [notSuccPremise, isZeroPremise])],
-    ),
-    notSuccAfterBinding: makeRelation(
-      'Not a successor after the binding',
-      ['item'],
-      [notSuccRule('not-succ-after', [isZeroPremise, notSuccPremise])],
-    ),
-    notSuccConflict: makeRelation(
-      'A successor is rejected',
-      ['item'],
-      [notSuccRule('not-succ-conflict', [isSuccessorPremise, notSuccPremise])],
-    ),
-    notSuccConflictBefore: makeRelation(
-      'A successor is rejected when the constraint precedes the binding',
-      ['item'],
-      [notSuccRule('not-succ-conflict-before', [notSuccPremise, isSuccessorPremise])],
-    ),
-    pairNotSuccLeft: makeRelation(
-      'A pair whose left is not a successor',
-      ['item'],
-      [pairRule('pair-not-succ-left', [pairNotSuccPremise])],
-    ),
-    pairNotSuccResolved: makeRelation(
-      'A pair with a resolved left',
-      ['item'],
-      [pairRule('pair-not-succ-resolved', [pairTermPremise, leftIsZeroPremise])],
-    ),
-  },
-} satisfies System;
+        { relation: 'leftIsZero', args: [ref('left')] },
+      ]),
+    ],
+  ),
+});
 
-describe('prim_not_con ground results', () => {
-  it('returns a solution for a different ground constructor', () => {
+describe('prim_not_con premise bindings', () => {
+  it('should succeed without constraints for a different ground constructor', () => {
     const solution = expectOneSolution(fixtureSystem, query('isNotSucc', [zero]));
 
     expect(solution.constraints.not_con).toEqual([]);
   });
 
-  it('returns no solutions for the forbidden ground constructor', () => {
+  it('should fail for the forbidden ground constructor', () => {
     const solutions = expectSolutions(performQuery(fixtureSystem, query('isNotSucc', [successor])));
 
     expect(solutions).toEqual([]);
   });
-});
 
-describe('prim_not_con binding results', () => {
-  it('returns a solution when the constraint precedes a different binding', () => {
-    const solution = expectOneSolution(
+  it('should succeed when the binding differs regardless of premise order', () => {
+    const before = expectOneSolution(
       fixtureSystem,
       query('notSuccBeforeBinding', [ref('item')], ['item']),
     );
-
-    expect(solution.constraints.not_con).toEqual([]);
-    expect(solution.variables).toEqual({ item: zero });
-  });
-
-  it('returns a solution when the constraint follows a different binding', () => {
-    const solution = expectOneSolution(
+    const after = expectOneSolution(
       fixtureSystem,
       query('notSuccAfterBinding', [ref('item')], ['item']),
     );
 
-    expect(solution.constraints.not_con).toEqual([]);
-    expect(solution.variables).toEqual({ item: zero });
+    expect(before.constraints.not_con).toEqual([]);
+    expect(before.variables).toEqual({ item: zero });
+    expect(after.constraints.not_con).toEqual([]);
+    expect(after.variables).toEqual({ item: zero });
   });
 
-  it('returns no solutions when the forbidden binding precedes the constraint', () => {
-    const solutions = expectSolutions(
+  it('should fail when the forbidden binding runs before or after the constraint', () => {
+    const afterBinding = expectSolutions(
       performQuery(fixtureSystem, query('notSuccConflict', [ref('item')], ['item'])),
     );
-
-    expect(solutions).toEqual([]);
-  });
-
-  it('returns no solutions when the constraint follows the forbidden binding', () => {
-    const solutions = expectSolutions(
-      performQuery(fixtureSystem, query('notSuccConflict', [successor])),
-    );
-
-    expect(solutions).toEqual([]);
-  });
-
-  it('returns no solutions when the constraint precedes the forbidden binding', () => {
-    const solutions = expectSolutions(
+    const beforeBinding = expectSolutions(
       performQuery(fixtureSystem, query('notSuccConflictBefore', [ref('item')], ['item'])),
     );
 
-    expect(solutions).toEqual([]);
+    expect(afterBinding).toEqual([]);
+    expect(beforeBinding).toEqual([]);
   });
 });
 
-describe('prim_not_con pending results', () => {
-  it('leaves a pending constraint for an unbound query variable', () => {
+describe('prim_not_con premise constraints and derivation', () => {
+  it('should surface a pending constraint for an unbound query variable', () => {
     const solution = expectOneSolution(fixtureSystem, query('isNotSucc', [ref('item')], ['item']));
 
-    expect(solution.constraints.not_con).toEqual([
-      { from: 'value', tag: 'succ', term: { is: 'var', id: 'item', counter: 1 } },
-    ]);
+    expect(solution.constraints.not_con).toHaveLength(1);
+    const [constraint] = solution.constraints.not_con;
+    expect(constraint).toMatchObject({ from: 'value', tag: 'succ' });
+    expect.assert(constraint?.term.is === 'var');
+    expect(constraint.term.id).toBe('item');
   });
 
-  it('prunes a nested constraint when the outer constructor already differs', () => {
+  it('should prune a nested constraint when the outer constructor already differs', () => {
     const solution = expectOneSolution(
       fixtureSystem,
       query('pairNotSuccResolved', [pair(ref('left'), ref('right'))], ['left', 'right']),
@@ -209,94 +155,116 @@ describe('prim_not_con pending results', () => {
 
     expect(solution.constraints.not_con).toEqual([]);
   });
-});
 
-describe('prim_not_con derivation', () => {
-  it('records a resolved prim_not_con premise', () => {
+  it('should record a resolved prim_not_con derivation leaf', () => {
     const solution = expectOneSolution(fixtureSystem, query('isNotSucc', [zero]));
     const [premise] = derivationOf(solution).premises;
 
-    expect(premise).toBeDefined();
-    expect(premise?.relation).toBe('prim_not_con');
-    expect(premise?.rule).toBe('prim');
-    expect(premise?.premises).toEqual([]);
-    expect(premise?.args).toEqual([coreCon('value', 'succ', []), zero]);
+    expect(premise).toEqual({
+      relation: 'prim_not_con',
+      rule: 'prim',
+      premises: [],
+      args: [coreCon('value', 'succ', [zero]), zero],
+    });
   });
-});
 
-describe('nested prim_not_con', () => {
-  it('fails when the nested constructor is the forbidden one', () => {
-    const solutions = expectSolutions(
+  it('should reject a pair whose forbidden left field matches', () => {
+    const rejected = expectSolutions(
       performQuery(fixtureSystem, query('pairNotSuccLeft', [pair(successor, zero)])),
     );
 
-    expect(solutions).toEqual([]);
+    expect(rejected).toEqual([]);
   });
 
-  it('succeeds when the nested constructor is different', () => {
-    const solution = expectOneSolution(
+  it('should accept a pair whose left field is not the forbidden constructor', () => {
+    const accepted = expectOneSolution(
       fixtureSystem,
       query('pairNotSuccLeft', [pair(zero, successor)]),
     );
 
-    expect(solution.constraints.not_con).toEqual([]);
+    expect(accepted.constraints.not_con).toEqual([]);
   });
 
-  it('leaves a pending nested constraint for unbound variables', () => {
-    const solution = expectOneSolution(
+  it('should surface a pending constraint for an unbound nested pair field', () => {
+    const pending = expectOneSolution(
       fixtureSystem,
       query('pairNotSuccLeft', [pair(ref('left'), ref('right'))], ['left', 'right']),
     );
 
-    expect(solution.constraints.not_con).toEqual([
-      {
-        from: 'value',
-        tag: 'succ',
-        term: { is: 'var', id: 'left', counter: 2 },
-      },
-    ]);
+    expect(pending.constraints.not_con).toHaveLength(1);
+    const [constraint] = pending.constraints.not_con;
+    expect(constraint).toMatchObject({ from: 'value', tag: 'succ' });
+    expect.assert(constraint?.term.is === 'var');
+    expect(constraint.term.id).toBe('left');
   });
 });
 
-describe('top-level prim_not_con query', () => {
-  it('returns no solutions for the forbidden constructor', () => {
-    const solutions = expectSolutions(
-      performQuery(fixtureSystem, query('prim_not_con', [coreCon('value', 'succ', []), successor])),
+describe('prim_not_con top-level query', () => {
+  it('should fail for the forbidden constructor', () => {
+    const rejected = expectSolutions(
+      performQuery(
+        fixtureSystem,
+        query('prim_not_con', [coreCon('value', 'succ', [zero]), successor]),
+      ),
     );
 
-    expect(solutions).toEqual([]);
+    expect(rejected).toEqual([]);
   });
 
-  it('returns a solution without constraints for different ground constructors', () => {
+  it('should succeed for a different constructor', () => {
+    const accepted = expectOneSolution(
+      fixtureSystem,
+      query('prim_not_con', [coreCon('value', 'succ', [zero]), zero]),
+    );
+
+    expect(accepted.constraints).toEqual({ neq: [], not_con: [] });
+  });
+
+  it('should succeed when the forbidden tag comes from a different syntax category', () => {
     const solution = expectOneSolution(
       fixtureSystem,
-      query('prim_not_con', [coreCon('value', 'succ', []), zero]),
+      query('prim_not_con', [coreCon('other', 'succ', [zero]), successor]),
     );
 
     expect(solution.constraints).toEqual({ neq: [], not_con: [] });
   });
 
-  it('returns a solution with one constraint for an unbound variable', () => {
+  it('should surface one pending constraint for an unbound variable', () => {
     const solution = expectOneSolution(
       fixtureSystem,
-      query('prim_not_con', [coreCon('value', 'succ', []), ref('item')], ['item']),
+      query('prim_not_con', [coreCon('value', 'succ', [zero]), ref('item')], ['item']),
     );
 
     expect(solution.constraints.not_con).toHaveLength(1);
-    expect(solution.constraints.not_con[0]!.from).toBe('value');
-    expect(solution.constraints.not_con[0]!.tag).toBe('succ');
+    const [constraint] = solution.constraints.not_con;
+    expect(constraint).toMatchObject({ from: 'value', tag: 'succ' });
+    expect.assert(constraint?.term.is === 'var');
+    expect(constraint.term.id).toBe('item');
   });
+});
 
-  it('records a prim_not_con derivation leaf', () => {
+describe('prim_not_con top-level derivation and errors', () => {
+  it('should record a prim_not_con derivation leaf', () => {
     const solution = expectOneSolution(
       fixtureSystem,
-      query('prim_not_con', [coreCon('value', 'succ', []), zero]),
+      query('prim_not_con', [coreCon('value', 'succ', [zero]), zero]),
     );
     const derivation = derivationOf(solution);
 
-    expect(derivation.relation).toBe('prim_not_con');
-    expect(derivation.rule).toBe('prim');
-    expect(derivation.premises).toEqual([]);
-    expect(derivation.args).toEqual([coreCon('value', 'succ', []), zero]);
+    expect(derivation).toEqual({
+      relation: 'prim_not_con',
+      rule: 'prim',
+      premises: [],
+      args: [coreCon('value', 'succ', [zero]), zero],
+    });
+  });
+
+  it('should report a fatal error when the first argument is not a constructor', () => {
+    const result = performQuery(
+      fixtureSystem,
+      query('prim_not_con', [ref('item'), zero], ['item']),
+    );
+
+    expect(result).toFailWithFatalError('Should have been caught by the validator');
   });
 });

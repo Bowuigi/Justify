@@ -1,12 +1,9 @@
-import { type Model, useModel } from '@preact/signals';
-import { act, render, renderHook, screen } from '@testing-library/preact';
-import type { JSX } from 'preact/jsx-runtime';
-import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { act, screen } from '@testing-library/preact';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import baseSystem from '../base-system.jtf.md?raw';
 import { PreviewTool } from '../components/preview-tool.tsx';
-import { LiveSystemProvider } from '../hooks/use-live-system.tsx';
-import { LiveSystemModelClass, type LiveSystemModel } from '../models/live-system.ts';
+import { renderWithLiveSystem } from './helpers.ts';
 
 const multiRelationSystem = `${baseSystem}
 ## test_ing
@@ -89,120 +86,83 @@ grammar:
 \`\`\`
 `;
 
-function create(source: string): Model<LiveSystemModel> {
-  const { result } = renderHook(() => useModel(() => new LiveSystemModelClass(source)));
-  return result.current;
-}
-
-function Tool({ model }: { model: LiveSystemModel }): JSX.Element {
-  return (
-    <LiveSystemProvider model={model}>
-      <PreviewTool />
-    </LiveSystemProvider>
-  );
-}
-
-function mount(source: string): { live: Model<LiveSystemModel>; container: Element } {
-  const live = create(source);
-  const { container } = render(<Tool model={live} />);
-  return { live, container };
-}
-
 beforeEach(() => {
   vi.useFakeTimers();
 });
 
-describe('PreviewTool base system', () => {
-  it('renders headings', () => {
-    mount(baseSystem);
+describe('PreviewTool base system and relations', () => {
+  it('should render section headings and base KaTeX without errors', () => {
+    const { container } = renderWithLiveSystem(<PreviewTool />);
 
-    expect(screen.getByRole('heading', { level: 2, name: 'Description' })).not.toBeNull();
-    expect(screen.getByRole('heading', { level: 2, name: 'Grammar' })).not.toBeNull();
-    expect(screen.getByRole('heading', { level: 2, name: 'Relations' })).not.toBeNull();
-    expect(screen.getByRole('heading', { level: 3, name: 'Add' })).not.toBeNull();
-  });
-
-  it('renders four .katex elements and no errors for the base system', () => {
-    const { container } = mount(baseSystem);
-
+    expect(screen.getByRole('heading', { level: 2, name: 'Description' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Grammar' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Relations' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 3, name: 'Add' })).toBeInTheDocument();
     expect(container.querySelectorAll('.katex')).toHaveLength(4);
-    expect(container.querySelector('.katex-error')).toBeNull();
+    expect(container).toHaveNoKatexErrors();
   });
 
-  it('gives every rules container the preview-rules class', () => {
-    mount(baseSystem);
+  it('should mark each rules container with the preview-rules class', () => {
+    renderWithLiveSystem(<PreviewTool />);
 
-    const rules = screen.getByTestId('rules-add');
-    expect(rules.classList.contains('preview-rules')).toBe(true);
+    expect(screen.getByTestId('rules-add')).toHaveClass('preview-rules');
   });
-});
 
-describe('PreviewTool relations', () => {
-  it('renders relation sections in System insertion order', () => {
-    mount(multiRelationSystem);
+  it('should render relation sections in insertion order with humanized titles', () => {
+    renderWithLiveSystem(<PreviewTool />, multiRelationSystem);
 
     const ids = screen.getAllByTestId(/^relation-/).map(element => element.dataset.testid!);
     expect(ids).toEqual(['relation-add', 'relation-test_ing']);
+    expect(screen.getByRole('heading', { level: 3, name: 'Add' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 3, name: 'Test Ing' })).toBeInTheDocument();
   });
 
-  it('renders humanized relation titles', () => {
-    mount(multiRelationSystem);
+  it('should render a zero-rule relation header and No rules defined', () => {
+    renderWithLiveSystem(<PreviewTool />, zeroRuleMarkdown);
 
-    expect(screen.getByRole('heading', { level: 3, name: 'Add' })).not.toBeNull();
-    expect(screen.getByRole('heading', { level: 3, name: 'Test Ing' })).not.toBeNull();
-  });
-
-  it('renders a zero-rule relation header and No rules defined', () => {
-    mount(zeroRuleMarkdown);
-
-    expect(screen.getByRole('heading', { level: 3, name: 'Test Ing' })).not.toBeNull();
-    expect(screen.getByText('No rules defined')).not.toBeNull();
-    expect(screen.queryByTestId('rules-test_ing')).toBeNull();
+    expect(screen.getByRole('heading', { level: 3, name: 'Test Ing' })).toBeInTheDocument();
+    expect(screen.getByText('No rules defined')).toBeInTheDocument();
+    expect(screen.queryByTestId('rules-test_ing')).not.toBeInTheDocument();
   });
 });
 
-describe('PreviewTool resilience', () => {
-  it('shows a .katex-error only in the bad expression', () => {
-    const { container } = mount(badExpressionMarkdown);
+describe('PreviewTool resilience and updates', () => {
+  it('should isolate KaTeX errors to the invalid expression', () => {
+    const { container } = renderWithLiveSystem(<PreviewTool />, badExpressionMarkdown);
 
     expect(container.querySelectorAll('.katex-error')).toHaveLength(1);
+    expect(screen.getByRole('heading', { level: 2, name: 'Grammar' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 3, name: 'Test Ing' })).toBeInTheDocument();
   });
 
-  it('still renders Grammar and all relation sections beside a bad expression', () => {
-    mount(badExpressionMarkdown);
+  it('should render empty relations section when the system has no relations', () => {
+    renderWithLiveSystem(<PreviewTool />, noRelationsMarkdown);
 
-    expect(screen.getByRole('heading', { level: 2, name: 'Grammar' })).not.toBeNull();
-    expect(screen.getByTestId('relation-test_ing')).not.toBeNull();
-    expect(screen.getByRole('heading', { level: 3, name: 'Test Ing' })).not.toBeNull();
-  });
-
-  it('renders Description, Grammar and Relations when there are no relations', () => {
-    mount(noRelationsMarkdown);
-
-    expect(screen.getByRole('heading', { level: 2, name: 'Description' })).not.toBeNull();
-    expect(screen.getByRole('heading', { level: 2, name: 'Grammar' })).not.toBeNull();
-    expect(screen.getByRole('heading', { level: 2, name: 'Relations' })).not.toBeNull();
-  });
-
-  it('renders zero relations when there are no relations', () => {
-    mount(noRelationsMarkdown);
-
+    expect(screen.getByRole('heading', { level: 2, name: 'Description' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Grammar' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Relations' })).toBeInTheDocument();
     expect(screen.queryAllByTestId(/^relation-/)).toHaveLength(0);
   });
-});
 
-describe('PreviewTool staleness', () => {
-  it('shows the Stale badge and keeps previous content after an editor change', async () => {
-    const { live } = mount(baseSystem);
-
-    expect(screen.getByRole('heading', { level: 3, name: 'Add' })).not.toBeNull();
-    expect(screen.queryByText('Stale')).toBeNull();
+  it('should show the Stale badge and keep previous content after an editor change', async () => {
+    const { live } = renderWithLiveSystem(<PreviewTool />);
 
     await act(() => {
       live.editorBuffer.value = baseSystem.replace('add x y z', 'changed');
     });
 
-    expect(screen.getByText('Stale')).not.toBeNull();
-    expect(screen.getByRole('heading', { level: 3, name: 'Add' })).not.toBeNull();
+    expect(screen.getByText('Stale')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 3, name: 'Add' })).toBeInTheDocument();
+  });
+
+  it('should update rendered sections when a new verified system arrives', async () => {
+    const { live } = renderWithLiveSystem(<PreviewTool />);
+
+    await act(() => {
+      live.editorBuffer.value = multiRelationSystem;
+      vi.advanceTimersByTime(300);
+    });
+
+    expect(screen.getByRole('heading', { level: 3, name: 'Test Ing' })).toBeInTheDocument();
   });
 });

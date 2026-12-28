@@ -1,169 +1,187 @@
-import type {
-  DerivationTermCon,
-  Query,
-  QueryResult,
-  QueryResultSolutionConstraintsNeq,
-  System,
-  SystemRelation,
-  SystemRelationRulePremise,
-  Term,
-  TermCon,
-} from '@justify/core';
-import { describe, expect, it } from 'vitest';
+import { it } from '@fast-check/vitest';
+import type { Query, System, SystemRelationRulePremise, Term } from '@justify/core';
+import { describe, expect } from 'vitest';
 
-function ref(to: string): Term {
-  return { is: 'ref', to };
+import {
+  drvLit,
+  drvVar,
+  drvZero,
+  emptyConstraints,
+  expectedDiagnostic,
+  invalidIdArb,
+  invalidIdDiagnostic,
+  makePairRelation,
+  makeQuery,
+  makeQueryResult,
+  makeRule,
+  makeValueSystem,
+  ref,
+  repeatZero,
+} from './fixtures.ts';
+
+const primNeqExpectedHint = [
+  'Expected ',
+  'arguments: ',
+  { style: 'correct' as const, text: 'a' },
+  ' or ',
+  { style: 'correct' as const, text: 'b' },
+];
+
+function makeNeqSystem(premises: Array<SystemRelationRulePremise>): System {
+  return makeValueSystem({
+    different: makePairRelation({
+      rules: [
+        makeRule({
+          variables: { left: 'l', right: 'r' },
+          patterns: { left: ref('left'), right: ref('right') },
+          premises,
+        }),
+      ],
+    }),
+  });
 }
 
-function con(from: string, tag: string, args: Array<Term>): TermCon {
-  return { is: 'con', from, tag, args };
+function makeNeqQuery(relation: string, args: Array<Term>): Query {
+  return makeQuery({ relation, args, variables: { left: 'l', right: 'r' } });
 }
 
-const zero = con('value', 'zero', []);
-const derivationZero: DerivationTermCon = { is: 'con', from: 'value', tag: 'zero', args: [] };
-
-function neqPremise(args: Array<Term>): SystemRelationRulePremise {
-  return { relation: 'prim_neq', args };
-}
-
-const validNeqPremise = neqPremise([ref('left'), ref('right')]);
-
-function differentRelation(premises: Array<SystemRelationRulePremise>): SystemRelation {
-  return {
-    description: 'Two different values',
-    tex_parts: [],
-    fixity: 'none',
-    arguments: [
-      { from: 'value', id: 'left', tex: 'l' },
-      { from: 'value', id: 'right', tex: 'r' },
-    ],
-    rules: [
-      {
-        rule: { id: 'diff', tex: 'Diff' },
-        variables: { left: 'l', right: 'r' },
-        literals: {},
-        patterns: { left: ref('left'), right: ref('right') },
-        premises,
-      },
-    ],
-  };
-}
-
-function makeSystem(premises: Array<SystemRelationRulePremise>): System {
-  return {
-    description: 'A minimal system for prim_neq validation tests',
-    syntax: {
-      value: {
-        description: 'Values',
-        suggestions: ['v'],
-        grammar: [
-          { id: 'zero', description: 'Zero', tex_parts: ['0'], fixity: 'none', arguments: [] },
-          {
-            id: 'succ',
-            description: 'Successor',
-            tex_parts: ['S'],
-            fixity: 'prefix',
-            arguments: [{ from: 'value', id: 'value', tex: 'v' }],
-          },
-        ],
-      },
-    },
-    relations: { different: differentRelation(premises) },
-  };
-}
-
-const system = makeSystem([validNeqPremise]);
-
-function makeQuery(relation: string, args: Array<Term>): Query {
-  return {
-    relation,
-    args,
-    max_results: 1,
-    variables: { left: 'l', right: 'r' },
-    literals: {},
-  };
-}
-
-function makeQueryResult(constraint: QueryResultSolutionConstraintsNeq): QueryResult {
-  return {
-    count: 1,
-    solutions: [{ variables: {}, constraints: { neq: [constraint], not_con: [] } }],
-  };
-}
+const validSystem = makeNeqSystem([{ relation: 'prim_neq', args: [ref('left'), ref('right')] }]);
 
 describe('prim_neq premises', () => {
-  it('validates a valid System', () => {
-    expect(system).toBeAValidSystem();
+  it('should validate a system with a two-argument prim_neq premise', () => {
+    expect(validSystem).toBeAValidSystem();
   });
 
-  it('rejects a premise with too few arguments', () => {
-    const invalid = makeSystem([neqPremise([ref('left')])]);
+  it.each([0, 1])('should reject a premise with %i arguments', count => {
+    const invalid = makeNeqSystem([{ relation: 'prim_neq', args: repeatZero(count) }]);
 
-    expect(invalid).toBeASystemReturningValidationErrors({ code: 'CAC-M' });
+    expect(invalid).toBeASystemReturningValidationErrors([
+      expectedDiagnostic(
+        'CAC-M',
+        ['Missing arguments in relation call'],
+        [primNeqExpectedHint],
+        ['system', 'relations', 'different', 'rules', 'base', 'premises', 0],
+      ),
+    ]);
   });
 
-  it('rejects a premise with too many arguments', () => {
-    const invalid = makeSystem([neqPremise([ref('left'), ref('right'), zero])]);
+  it.each([3, 4, 5, 6])('should reject a premise with %i arguments', count => {
+    const invalid = makeNeqSystem([{ relation: 'prim_neq', args: repeatZero(count) }]);
 
-    expect(invalid).toBeASystemReturningValidationErrors({ code: 'CAC-E' });
+    // Suspected bug: CAC-E prints err.expectedArgumentIds after "Extra ".
+    expect(invalid).toBeASystemReturningValidationErrors([
+      expectedDiagnostic(
+        'CAC-E',
+        [
+          'Extra ',
+          'arguments: ',
+          { style: 'correct', text: 'a' },
+          ' or ',
+          { style: 'correct', text: 'b' },
+        ],
+        [primNeqExpectedHint],
+        ['system', 'relations', 'different', 'rules', 'base', 'premises', 0],
+      ),
+    ]);
   });
 
-  it('still rejects an undefined relation in a premise', () => {
-    const invalid = makeSystem([{ relation: 'missing', args: [ref('left'), ref('right')] }]);
+  it('should still reject an undefined relation in a premise', () => {
+    const invalid = makeNeqSystem([{ relation: 'missing', args: [ref('left'), ref('right')] }]);
 
-    expect(invalid).toBeASystemReturningValidationErrors({ code: 'ODR-P' });
+    expect(invalid).toBeASystemReturningValidationErrors([
+      expectedDiagnostic(
+        'ODR-P',
+        ['Undefined relation in premise: ', { style: 'error', text: 'missing' }],
+        [['Expected ', 'relation: ', { style: 'correct', text: 'different' }]],
+        ['system', 'relations', 'different', 'rules', 'base', 'premises', 0],
+        ['system', 'relations'],
+      ),
+    ]);
   });
 });
 
 describe('prim_neq queries', () => {
-  it('accepts a query with two terms', () => {
-    expect(system).toHaveAValidQuery(makeQuery('prim_neq', [ref('left'), ref('right')]));
+  it('should accept a query with two terms', () => {
+    expect(validSystem).toHaveAValidQuery(makeNeqQuery('prim_neq', [ref('left'), ref('right')]));
   });
 
-  it('rejects a query with too few arguments', () => {
-    const query = makeQuery('prim_neq', [ref('left')]);
+  it.each([0, 1])('should reject a query with %i arguments', count => {
+    const query = makeNeqQuery('prim_neq', repeatZero(count));
 
-    expect(system).toBeAQueryReturningValidationErrors(query, { code: 'CAC-M' });
+    expect(validSystem).toBeAQueryReturningValidationErrors(query, [
+      expectedDiagnostic(
+        'CAC-M',
+        ['Missing arguments in relation call'],
+        [primNeqExpectedHint],
+        ['query'],
+      ),
+    ]);
   });
 
-  it('rejects a query with too many arguments', () => {
-    const query = makeQuery('prim_neq', [ref('left'), ref('right'), zero]);
+  it.each([3, 4, 5, 6])('should reject a query with %i arguments', count => {
+    const query = makeNeqQuery('prim_neq', repeatZero(count));
 
-    expect(system).toBeAQueryReturningValidationErrors(query, { code: 'CAC-E' });
+    // Suspected bug: CAC-E prints err.expectedArgumentIds after "Extra ".
+    expect(validSystem).toBeAQueryReturningValidationErrors(query, [
+      expectedDiagnostic(
+        'CAC-E',
+        [
+          'Extra ',
+          'arguments: ',
+          { style: 'correct', text: 'a' },
+          ' or ',
+          { style: 'correct', text: 'b' },
+        ],
+        [primNeqExpectedHint],
+        ['query'],
+      ),
+    ]);
   });
 
-  it('still rejects an undefined relation in a query', () => {
-    const query = makeQuery('missing', [ref('left'), ref('right')]);
+  it('should still reject an undefined relation in a query', () => {
+    const query = makeNeqQuery('missing', [ref('left'), ref('right')]);
 
-    expect(system).toBeAQueryReturningValidationErrors(query, { code: 'ODR-Q' });
+    expect(validSystem).toBeAQueryReturningValidationErrors(query, [
+      expectedDiagnostic(
+        'ODR-Q',
+        ['Undefined relation in query: ', { style: 'error', text: 'missing' }],
+        [['Expected ', 'relation: ', { style: 'correct', text: 'different' }]],
+        ['query'],
+        ['system', 'relations'],
+      ),
+    ]);
   });
 });
 
-describe('reserved prim_neq relation name', () => {
-  it('rejects a System relation named prim_neq', () => {
-    const reserved = makeSystem([]);
-    reserved.relations.prim_neq = differentRelation([]);
+describe('reserved prim_neq relation and constraints', () => {
+  it('should reject a system relation named prim_neq', () => {
+    const reserved = makeValueSystem({ prim_neq: makePairRelation() });
 
-    expect(reserved).toBeASystemReturningValidationErrors({ code: 'ODR-R' });
-  });
-});
-
-describe('prim_neq constraints in QueryResults', () => {
-  it('accepts valid constraint terms', () => {
-    const queryResult = makeQueryResult({
-      a: derivationZero,
-      b: { is: 'var', id: 'right', counter: 0 },
-    });
-
-    expect(system).toHaveAValidQueryResult(queryResult);
+    expect(reserved).toBeASystemReturningValidationErrors([
+      expectedDiagnostic(
+        'ODR-R',
+        ['Cannot define relation named ', { style: 'error', text: 'prim_neq' }, ', name reserved'],
+        [],
+        ['system', 'relations', 'prim_neq'],
+      ),
+    ]);
   });
 
-  it('rejects an invalid constraint identifier', () => {
-    const queryResult = makeQueryResult({
-      a: { is: 'lit', id: 'Not Valid' },
-      b: derivationZero,
+  it('should accept valid constraint terms', () => {
+    const result = makeQueryResult({
+      constraints: { ...emptyConstraints(), neq: [{ a: drvZero, b: drvVar('right') }] },
     });
 
-    expect(system).toBeAQueryResultReturningValidationErrors(queryResult, { code: 'VI-I' });
+    expect(validSystem).toHaveAValidQueryResult(result);
+  });
+
+  it.prop([invalidIdArb])('should reject an invalid constraint identifier', badId => {
+    const result = makeQueryResult({
+      constraints: { ...emptyConstraints(), neq: [{ a: drvLit(badId), b: drvZero }] },
+    });
+
+    expect(validSystem).toBeAQueryResultReturningValidationErrors(result, [
+      invalidIdDiagnostic(badId, ['query-result', 0, 'constraints', 'neq', 0, 'a']),
+    ]);
   });
 });

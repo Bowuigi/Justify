@@ -9,8 +9,7 @@ export default defineConfig({
   testDir: './e2e',
   fullyParallel: true,
   forbidOnly: IS_CI,
-  retries: IS_CI ? 2 : 0,
-  workers: IS_CI ? 1 : undefined,
+  retries: IS_CI ? 1 : 0,
   reporter: IS_CI ? [['github'], ['html', { open: 'never' }]] : 'list',
   use: {
     baseURL: PREVIEW_URL,

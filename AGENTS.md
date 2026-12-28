@@ -34,9 +34,10 @@ Prerequisites on PATH: `jtd-codegen` (`v0.4.1`, from the jtd-codegen GitHub rele
 - `packages/inferencer`: the microKanren query engine (`mk.ts`) and the rule codegen (`mk-codegen.ts`).
 - `packages/tex-extractor`: TeX and KaTeX extraction for System files.
 - `packages/markdown-dsl`: the Markdown DSL parsing pipeline, with extension support.
-- `packages/playground`: the web playground (React/Vite) with jsdom component tests.
+- `packages/playground`: the web playground (Preact/Vite with `@preact/compat`) with jsdom component tests.
 - `attic/`: deprecated and likely outdated. Do not touch it unless explicitly requested.
-- `examples/*`: the canonical samples. Use them as integration oracles after semantic changes.
+- `examples/*`: the canonical samples (`nat`, `stlc-unit`) and non-example goldens (`examples/golden-tests/*`). Use them as integration oracles after semantic changes. Regenerate goldens with `node scripts/update-goldens.ts` (also run by `npm run codegen`).
+- `packages/test-utils`: private `@justify/test-utils` workspace package with shared test builders (`builders.ts`) and golden loaders (`examples.ts`).
 - `docs/*.md`: the human-readable and agent-readable format specifications. Read them before you write examples or tests.
 
 ## CLI (from the repo root)
@@ -50,12 +51,19 @@ npx @justify/cli to-tex <system.json> > out.sty
 npx @justify/cli from-markdown <system.jtf.md>
 ```
 
-Stdout carries data only. Every diagnostic, read error, and usage error goes to stderr. The CLI exits 0 only on a clean run. It exits 1 when it prints a diagnostic.
+Stdout carries data only. Every diagnostic, read error, and usage error goes to stderr. See `packages/cli/README.md` for command exit codes and `from-markdown` partial output behavior.
 
 ## Testing
 
 - Vitest is setup using projects. The root `vitest.config.ts` points to `packages/*`.
-- The custom matchers are defined in `packages/*/test-setup.ts` and typed in `vitest.d.ts`. Use them in new tests if available, and extend them if appropiate.
+- The custom matchers are defined in `packages/*/test-setup.ts` and typed in `packages/*/vitest.d.ts` (or declared inside `packages/*/test-setup.ts`). Use them in new tests if available, and extend them if appropriate.
+- To watch a CI run without verbose refresh logs, run `gh run watch <run-id> --compact --exit-status -i 15`.
+- To inspect mutation survivors, download the `mutation-report` artifact and filter `mutation.json` with `jq`:
+
+```sh
+gh run download <run-id> -n mutation-report
+jq '.files | to_entries[] | {file: .key, mutants: [.value.mutants[] | select(.status == "Survived" or .status == "NoCoverage") | {status, mutatorName, line: .location.start.line, replacement}]} | select(.mutants | length > 0)' mutation.json
+```
 
 ## Conventions
 

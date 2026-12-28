@@ -36,7 +36,9 @@ export function performQuery(system: System, query: Query): Array<QueryResultSol
       const variables: QueryResultSolution['variables'] = Object.fromEntries(
         idempotentSubst.data
           .filter(
-            ({ key }) => key.id in initialPool && key.counter === initialPool[key.id]?.counter,
+            ({ key }) =>
+              // oxlint-disable-next-line justify/no-in-record-lookup
+              key.id in initialPool && key.counter === initialPool[key.id]?.counter,
           )
           .map(({ key, value }) => [key.id, value] as const),
       );

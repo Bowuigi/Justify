@@ -2,6 +2,16 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   test: {
+    coverage: {
+      exclude: [
+        '**/codegen/**',
+        '**/tests/**',
+        '**/e2e/**',
+        '**/test-setup.ts',
+        '**/*.config.ts',
+        'packages/test-utils/**',
+      ],
+    },
     projects: [
       'packages/core',
       'packages/validator',

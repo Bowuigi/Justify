@@ -1,6 +1,7 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["typescript", "unicorn", "oxc"],
+  "jsPlugins": ["./scripts/oxlint-plugin.ts"],
   "ignorePatterns": ["**/codegen/**"],
   "options": {
     "reportUnusedDisableDirectives": "warn",
@@ -63,6 +64,7 @@
     "unicorn/no-process-exit": "warn",
 
     "no-underscore-dangle": "error",
+    "justify/no-in-record-lookup": "error",
     "new-cap": ["error", { "capIsNewExceptions": ["CodeJar"] }],
     "typescript/explicit-function-return-type": ["error", { "allowExpressions": true }],
     "typescript/array-type": ["error", { "default": "generic" }],
@@ -80,7 +82,8 @@
         },
         "allowArrowFunctions": true
       }
-    ]
+    ],
+    "no-use-before-define": ["error", "nofunc"]
   },
   "env": {
     "builtin": true,
@@ -104,6 +107,12 @@
       }
     },
     {
+      "files": ["test-setup.ts", "packages/*/test-setup.ts"],
+      "env": {
+        "node": true
+      }
+    },
+    {
       "files": ["packages/inferencer/mk-codegen.ts"],
       "rules": {
         "no-inline-comments": "allow",
@@ -120,6 +129,23 @@
       "files": ["packages/inferencer/tests/**"],
       "rules": {
         "no-underscore-dangle": ["error", { "allow": ["var_"] }]
+      }
+    },
+    {
+      "files": [
+        "packages/*/tests/**",
+        "packages/*/e2e/**",
+        "**/*.test.ts",
+        "**/*.test.tsx",
+        "**/*.spec.ts",
+        "**/*.spec.tsx"
+      ],
+      "rules": {
+        "justify/no-stryker-sentinel": "error",
+        "max-lines-per-function": [
+          "error",
+          { "max": 60, "skipBlankLines": true, "skipComments": true }
+        ]
       }
     }
   ]

@@ -1,0 +1,1604 @@
+{
+  "solutions": [
+    {
+      "variables": {
+        "x": {
+          "is": "var",
+          "id": "x",
+          "counter": 3
+        },
+        "t": {
+          "is": "var",
+          "id": "t",
+          "counter": 4
+        },
+        "ctx": {
+          "is": "con",
+          "from": "context",
+          "tag": "extend",
+          "args": [
+            {
+              "is": "var",
+              "id": "ctx",
+              "counter": 5
+            },
+            {
+              "is": "var",
+              "id": "x",
+              "counter": 3
+            },
+            {
+              "is": "var",
+              "id": "t",
+              "counter": 4
+            }
+          ]
+        }
+      },
+      "derivation": {
+        "rule": "found",
+        "relation": "member",
+        "args": [
+          {
+            "is": "var",
+            "id": "x",
+            "counter": 3
+          },
+          {
+            "is": "var",
+            "id": "t",
+            "counter": 4
+          },
+          {
+            "is": "con",
+            "from": "context",
+            "tag": "extend",
+            "args": [
+              {
+                "is": "var",
+                "id": "ctx",
+                "counter": 5
+              },
+              {
+                "is": "var",
+                "id": "x",
+                "counter": 3
+              },
+              {
+                "is": "var",
+                "id": "t",
+                "counter": 4
+              }
+            ]
+          }
+        ],
+        "premises": []
+      },
+      "constraints": {
+        "neq": [],
+        "not_con": []
+      }
+    },
+    {
+      "variables": {
+        "x": {
+          "is": "var",
+          "id": "x",
+          "counter": 8
+        },
+        "t": {
+          "is": "var",
+          "id": "t",
+          "counter": 9
+        },
+        "ctx": {
+          "is": "con",
+          "from": "context",
+          "tag": "extend",
+          "args": [
+            {
+              "is": "con",
+              "from": "context",
+              "tag": "extend",
+              "args": [
+                {
+                  "is": "var",
+                  "id": "ctx",
+                  "counter": 10
+                },
+                {
+                  "is": "var",
+                  "id": "x",
+                  "counter": 8
+                },
+                {
+                  "is": "var",
+                  "id": "t",
+                  "counter": 9
+                }
+              ]
+            },
+            {
+              "is": "var",
+              "id": "y",
+              "counter": 4
+            },
+            {
+              "is": "var",
+              "id": "t2",
+              "counter": 6
+            }
+          ]
+        }
+      },
+      "derivation": {
+        "rule": "next",
+        "relation": "member",
+        "args": [
+          {
+            "is": "var",
+            "id": "x",
+            "counter": 8
+          },
+          {
+            "is": "var",
+            "id": "t",
+            "counter": 9
+          },
+          {
+            "is": "con",
+            "from": "context",
+            "tag": "extend",
+            "args": [
+              {
+                "is": "con",
+                "from": "context",
+                "tag": "extend",
+                "args": [
+                  {
+                    "is": "var",
+                    "id": "ctx",
+                    "counter": 10
+                  },
+                  {
+                    "is": "var",
+                    "id": "x",
+                    "counter": 8
+                  },
+                  {
+                    "is": "var",
+                    "id": "t",
+                    "counter": 9
+                  }
+                ]
+              },
+              {
+                "is": "var",
+                "id": "y",
+                "counter": 4
+              },
+              {
+                "is": "var",
+                "id": "t2",
+                "counter": 6
+              }
+            ]
+          }
+        ],
+        "premises": [
+          {
+            "rule": "found",
+            "relation": "member",
+            "args": [
+              {
+                "is": "var",
+                "id": "x",
+                "counter": 8
+              },
+              {
+                "is": "var",
+                "id": "t",
+                "counter": 9
+              },
+              {
+                "is": "con",
+                "from": "context",
+                "tag": "extend",
+                "args": [
+                  {
+                    "is": "var",
+                    "id": "ctx",
+                    "counter": 10
+                  },
+                  {
+                    "is": "var",
+                    "id": "x",
+                    "counter": 8
+                  },
+                  {
+                    "is": "var",
+                    "id": "t",
+                    "counter": 9
+                  }
+                ]
+              }
+            ],
+            "premises": []
+          },
+          {
+            "rule": "prim",
+            "relation": "prim_neq",
+            "args": [
+              {
+                "is": "var",
+                "id": "x",
+                "counter": 8
+              },
+              {
+                "is": "var",
+                "id": "y",
+                "counter": 4
+              }
+            ],
+            "premises": []
+          }
+        ]
+      },
+      "constraints": {
+        "neq": [
+          {
+            "a": {
+              "is": "var",
+              "id": "x",
+              "counter": 8
+            },
+            "b": {
+              "is": "var",
+              "id": "y",
+              "counter": 4
+            }
+          }
+        ],
+        "not_con": []
+      }
+    },
+    {
+      "variables": {
+        "x": {
+          "is": "var",
+          "id": "x",
+          "counter": 13
+        },
+        "t": {
+          "is": "var",
+          "id": "t",
+          "counter": 14
+        },
+        "ctx": {
+          "is": "con",
+          "from": "context",
+          "tag": "extend",
+          "args": [
+            {
+              "is": "con",
+              "from": "context",
+              "tag": "extend",
+              "args": [
+                {
+                  "is": "con",
+                  "from": "context",
+                  "tag": "extend",
+                  "args": [
+                    {
+                      "is": "var",
+                      "id": "ctx",
+                      "counter": 15
+                    },
+                    {
+                      "is": "var",
+                      "id": "x",
+                      "counter": 13
+                    },
+                    {
+                      "is": "var",
+                      "id": "t",
+                      "counter": 14
+                    }
+                  ]
+                },
+                {
+                  "is": "var",
+                  "id": "y",
+                  "counter": 9
+                },
+                {
+                  "is": "var",
+                  "id": "t2",
+                  "counter": 11
+                }
+              ]
+            },
+            {
+              "is": "var",
+              "id": "y",
+              "counter": 4
+            },
+            {
+              "is": "var",
+              "id": "t2",
+              "counter": 6
+            }
+          ]
+        }
+      },
+      "derivation": {
+        "rule": "next",
+        "relation": "member",
+        "args": [
+          {
+            "is": "var",
+            "id": "x",
+            "counter": 13
+          },
+          {
+            "is": "var",
+            "id": "t",
+            "counter": 14
+          },
+          {
+            "is": "con",
+            "from": "context",
+            "tag": "extend",
+            "args": [
+              {
+                "is": "con",
+                "from": "context",
+                "tag": "extend",
+                "args": [
+                  {
+                    "is": "con",
+                    "from": "context",
+                    "tag": "extend",
+                    "args": [
+                      {
+                        "is": "var",
+                        "id": "ctx",
+                        "counter": 15
+                      },
+                      {
+                        "is": "var",
+                        "id": "x",
+                        "counter": 13
+                      },
+                      {
+                        "is": "var",
+                        "id": "t",
+                        "counter": 14
+                      }
+                    ]
+                  },
+                  {
+                    "is": "var",
+                    "id": "y",
+                    "counter": 9
+                  },
+                  {
+                    "is": "var",
+                    "id": "t2",
+                    "counter": 11
+                  }
+                ]
+              },
+              {
+                "is": "var",
+                "id": "y",
+                "counter": 4
+              },
+              {
+                "is": "var",
+                "id": "t2",
+                "counter": 6
+              }
+            ]
+          }
+        ],
+        "premises": [
+          {
+            "rule": "next",
+            "relation": "member",
+            "args": [
+              {
+                "is": "var",
+                "id": "x",
+                "counter": 13
+              },
+              {
+                "is": "var",
+                "id": "t",
+                "counter": 14
+              },
+              {
+                "is": "con",
+                "from": "context",
+                "tag": "extend",
+                "args": [
+                  {
+                    "is": "con",
+                    "from": "context",
+                    "tag": "extend",
+                    "args": [
+                      {
+                        "is": "var",
+                        "id": "ctx",
+                        "counter": 15
+                      },
+                      {
+                        "is": "var",
+                        "id": "x",
+                        "counter": 13
+                      },
+                      {
+                        "is": "var",
+                        "id": "t",
+                        "counter": 14
+                      }
+                    ]
+                  },
+                  {
+                    "is": "var",
+                    "id": "y",
+                    "counter": 9
+                  },
+                  {
+                    "is": "var",
+                    "id": "t2",
+                    "counter": 11
+                  }
+                ]
+              }
+            ],
+            "premises": [
+              {
+                "rule": "found",
+                "relation": "member",
+                "args": [
+                  {
+                    "is": "var",
+                    "id": "x",
+                    "counter": 13
+                  },
+                  {
+                    "is": "var",
+                    "id": "t",
+                    "counter": 14
+                  },
+                  {
+                    "is": "con",
+                    "from": "context",
+                    "tag": "extend",
+                    "args": [
+                      {
+                        "is": "var",
+                        "id": "ctx",
+                        "counter": 15
+                      },
+                      {
+                        "is": "var",
+                        "id": "x",
+                        "counter": 13
+                      },
+                      {
+                        "is": "var",
+                        "id": "t",
+                        "counter": 14
+                      }
+                    ]
+                  }
+                ],
+                "premises": []
+              },
+              {
+                "rule": "prim",
+                "relation": "prim_neq",
+                "args": [
+                  {
+                    "is": "var",
+                    "id": "x",
+                    "counter": 13
+                  },
+                  {
+                    "is": "var",
+                    "id": "y",
+                    "counter": 9
+                  }
+                ],
+                "premises": []
+              }
+            ]
+          },
+          {
+            "rule": "prim",
+            "relation": "prim_neq",
+            "args": [
+              {
+                "is": "var",
+                "id": "x",
+                "counter": 13
+              },
+              {
+                "is": "var",
+                "id": "y",
+                "counter": 4
+              }
+            ],
+            "premises": []
+          }
+        ]
+      },
+      "constraints": {
+        "neq": [
+          {
+            "a": {
+              "is": "var",
+              "id": "x",
+              "counter": 13
+            },
+            "b": {
+              "is": "var",
+              "id": "y",
+              "counter": 9
+            }
+          },
+          {
+            "a": {
+              "is": "var",
+              "id": "x",
+              "counter": 13
+            },
+            "b": {
+              "is": "var",
+              "id": "y",
+              "counter": 4
+            }
+          }
+        ],
+        "not_con": []
+      }
+    },
+    {
+      "variables": {
+        "x": {
+          "is": "var",
+          "id": "x",
+          "counter": 18
+        },
+        "t": {
+          "is": "var",
+          "id": "t",
+          "counter": 19
+        },
+        "ctx": {
+          "is": "con",
+          "from": "context",
+          "tag": "extend",
+          "args": [
+            {
+              "is": "con",
+              "from": "context",
+              "tag": "extend",
+              "args": [
+                {
+                  "is": "con",
+                  "from": "context",
+                  "tag": "extend",
+                  "args": [
+                    {
+                      "is": "con",
+                      "from": "context",
+                      "tag": "extend",
+                      "args": [
+                        {
+                          "is": "var",
+                          "id": "ctx",
+                          "counter": 20
+                        },
+                        {
+                          "is": "var",
+                          "id": "x",
+                          "counter": 18
+                        },
+                        {
+                          "is": "var",
+                          "id": "t",
+                          "counter": 19
+                        }
+                      ]
+                    },
+                    {
+                      "is": "var",
+                      "id": "y",
+                      "counter": 14
+                    },
+                    {
+                      "is": "var",
+                      "id": "t2",
+                      "counter": 16
+                    }
+                  ]
+                },
+                {
+                  "is": "var",
+                  "id": "y",
+                  "counter": 9
+                },
+                {
+                  "is": "var",
+                  "id": "t2",
+                  "counter": 11
+                }
+              ]
+            },
+            {
+              "is": "var",
+              "id": "y",
+              "counter": 4
+            },
+            {
+              "is": "var",
+              "id": "t2",
+              "counter": 6
+            }
+          ]
+        }
+      },
+      "derivation": {
+        "rule": "next",
+        "relation": "member",
+        "args": [
+          {
+            "is": "var",
+            "id": "x",
+            "counter": 18
+          },
+          {
+            "is": "var",
+            "id": "t",
+            "counter": 19
+          },
+          {
+            "is": "con",
+            "from": "context",
+            "tag": "extend",
+            "args": [
+              {
+                "is": "con",
+                "from": "context",
+                "tag": "extend",
+                "args": [
+                  {
+                    "is": "con",
+                    "from": "context",
+                    "tag": "extend",
+                    "args": [
+                      {
+                        "is": "con",
+                        "from": "context",
+                        "tag": "extend",
+                        "args": [
+                          {
+                            "is": "var",
+                            "id": "ctx",
+                            "counter": 20
+                          },
+                          {
+                            "is": "var",
+                            "id": "x",
+                            "counter": 18
+                          },
+                          {
+                            "is": "var",
+                            "id": "t",
+                            "counter": 19
+                          }
+                        ]
+                      },
+                      {
+                        "is": "var",
+                        "id": "y",
+                        "counter": 14
+                      },
+                      {
+                        "is": "var",
+                        "id": "t2",
+                        "counter": 16
+                      }
+                    ]
+                  },
+                  {
+                    "is": "var",
+                    "id": "y",
+                    "counter": 9
+                  },
+                  {
+                    "is": "var",
+                    "id": "t2",
+                    "counter": 11
+                  }
+                ]
+              },
+              {
+                "is": "var",
+                "id": "y",
+                "counter": 4
+              },
+              {
+                "is": "var",
+                "id": "t2",
+                "counter": 6
+              }
+            ]
+          }
+        ],
+        "premises": [
+          {
+            "rule": "next",
+            "relation": "member",
+            "args": [
+              {
+                "is": "var",
+                "id": "x",
+                "counter": 18
+              },
+              {
+                "is": "var",
+                "id": "t",
+                "counter": 19
+              },
+              {
+                "is": "con",
+                "from": "context",
+                "tag": "extend",
+                "args": [
+                  {
+                    "is": "con",
+                    "from": "context",
+                    "tag": "extend",
+                    "args": [
+                      {
+                        "is": "con",
+                        "from": "context",
+                        "tag": "extend",
+                        "args": [
+                          {
+                            "is": "var",
+                            "id": "ctx",
+                            "counter": 20
+                          },
+                          {
+                            "is": "var",
+                            "id": "x",
+                            "counter": 18
+                          },
+                          {
+                            "is": "var",
+                            "id": "t",
+                            "counter": 19
+                          }
+                        ]
+                      },
+                      {
+                        "is": "var",
+                        "id": "y",
+                        "counter": 14
+                      },
+                      {
+                        "is": "var",
+                        "id": "t2",
+                        "counter": 16
+                      }
+                    ]
+                  },
+                  {
+                    "is": "var",
+                    "id": "y",
+                    "counter": 9
+                  },
+                  {
+                    "is": "var",
+                    "id": "t2",
+                    "counter": 11
+                  }
+                ]
+              }
+            ],
+            "premises": [
+              {
+                "rule": "next",
+                "relation": "member",
+                "args": [
+                  {
+                    "is": "var",
+                    "id": "x",
+                    "counter": 18
+                  },
+                  {
+                    "is": "var",
+                    "id": "t",
+                    "counter": 19
+                  },
+                  {
+                    "is": "con",
+                    "from": "context",
+                    "tag": "extend",
+                    "args": [
+                      {
+                        "is": "con",
+                        "from": "context",
+                        "tag": "extend",
+                        "args": [
+                          {
+                            "is": "var",
+                            "id": "ctx",
+                            "counter": 20
+                          },
+                          {
+                            "is": "var",
+                            "id": "x",
+                            "counter": 18
+                          },
+                          {
+                            "is": "var",
+                            "id": "t",
+                            "counter": 19
+                          }
+                        ]
+                      },
+                      {
+                        "is": "var",
+                        "id": "y",
+                        "counter": 14
+                      },
+                      {
+                        "is": "var",
+                        "id": "t2",
+                        "counter": 16
+                      }
+                    ]
+                  }
+                ],
+                "premises": [
+                  {
+                    "rule": "found",
+                    "relation": "member",
+                    "args": [
+                      {
+                        "is": "var",
+                        "id": "x",
+                        "counter": 18
+                      },
+                      {
+                        "is": "var",
+                        "id": "t",
+                        "counter": 19
+                      },
+                      {
+                        "is": "con",
+                        "from": "context",
+                        "tag": "extend",
+                        "args": [
+                          {
+                            "is": "var",
+                            "id": "ctx",
+                            "counter": 20
+                          },
+                          {
+                            "is": "var",
+                            "id": "x",
+                            "counter": 18
+                          },
+                          {
+                            "is": "var",
+                            "id": "t",
+                            "counter": 19
+                          }
+                        ]
+                      }
+                    ],
+                    "premises": []
+                  },
+                  {
+                    "rule": "prim",
+                    "relation": "prim_neq",
+                    "args": [
+                      {
+                        "is": "var",
+                        "id": "x",
+                        "counter": 18
+                      },
+                      {
+                        "is": "var",
+                        "id": "y",
+                        "counter": 14
+                      }
+                    ],
+                    "premises": []
+                  }
+                ]
+              },
+              {
+                "rule": "prim",
+                "relation": "prim_neq",
+                "args": [
+                  {
+                    "is": "var",
+                    "id": "x",
+                    "counter": 18
+                  },
+                  {
+                    "is": "var",
+                    "id": "y",
+                    "counter": 9
+                  }
+                ],
+                "premises": []
+              }
+            ]
+          },
+          {
+            "rule": "prim",
+            "relation": "prim_neq",
+            "args": [
+              {
+                "is": "var",
+                "id": "x",
+                "counter": 18
+              },
+              {
+                "is": "var",
+                "id": "y",
+                "counter": 4
+              }
+            ],
+            "premises": []
+          }
+        ]
+      },
+      "constraints": {
+        "neq": [
+          {
+            "a": {
+              "is": "var",
+              "id": "x",
+              "counter": 18
+            },
+            "b": {
+              "is": "var",
+              "id": "y",
+              "counter": 14
+            }
+          },
+          {
+            "a": {
+              "is": "var",
+              "id": "x",
+              "counter": 18
+            },
+            "b": {
+              "is": "var",
+              "id": "y",
+              "counter": 9
+            }
+          },
+          {
+            "a": {
+              "is": "var",
+              "id": "x",
+              "counter": 18
+            },
+            "b": {
+              "is": "var",
+              "id": "y",
+              "counter": 4
+            }
+          }
+        ],
+        "not_con": []
+      }
+    },
+    {
+      "variables": {
+        "x": {
+          "is": "var",
+          "id": "x",
+          "counter": 23
+        },
+        "t": {
+          "is": "var",
+          "id": "t",
+          "counter": 24
+        },
+        "ctx": {
+          "is": "con",
+          "from": "context",
+          "tag": "extend",
+          "args": [
+            {
+              "is": "con",
+              "from": "context",
+              "tag": "extend",
+              "args": [
+                {
+                  "is": "con",
+                  "from": "context",
+                  "tag": "extend",
+                  "args": [
+                    {
+                      "is": "con",
+                      "from": "context",
+                      "tag": "extend",
+                      "args": [
+                        {
+                          "is": "con",
+                          "from": "context",
+                          "tag": "extend",
+                          "args": [
+                            {
+                              "is": "var",
+                              "id": "ctx",
+                              "counter": 25
+                            },
+                            {
+                              "is": "var",
+                              "id": "x",
+                              "counter": 23
+                            },
+                            {
+                              "is": "var",
+                              "id": "t",
+                              "counter": 24
+                            }
+                          ]
+                        },
+                        {
+                          "is": "var",
+                          "id": "y",
+                          "counter": 19
+                        },
+                        {
+                          "is": "var",
+                          "id": "t2",
+                          "counter": 21
+                        }
+                      ]
+                    },
+                    {
+                      "is": "var",
+                      "id": "y",
+                      "counter": 14
+                    },
+                    {
+                      "is": "var",
+                      "id": "t2",
+                      "counter": 16
+                    }
+                  ]
+                },
+                {
+                  "is": "var",
+                  "id": "y",
+                  "counter": 9
+                },
+                {
+                  "is": "var",
+                  "id": "t2",
+                  "counter": 11
+                }
+              ]
+            },
+            {
+              "is": "var",
+              "id": "y",
+              "counter": 4
+            },
+            {
+              "is": "var",
+              "id": "t2",
+              "counter": 6
+            }
+          ]
+        }
+      },
+      "derivation": {
+        "rule": "next",
+        "relation": "member",
+        "args": [
+          {
+            "is": "var",
+            "id": "x",
+            "counter": 23
+          },
+          {
+            "is": "var",
+            "id": "t",
+            "counter": 24
+          },
+          {
+            "is": "con",
+            "from": "context",
+            "tag": "extend",
+            "args": [
+              {
+                "is": "con",
+                "from": "context",
+                "tag": "extend",
+                "args": [
+                  {
+                    "is": "con",
+                    "from": "context",
+                    "tag": "extend",
+                    "args": [
+                      {
+                        "is": "con",
+                        "from": "context",
+                        "tag": "extend",
+                        "args": [
+                          {
+                            "is": "con",
+                            "from": "context",
+                            "tag": "extend",
+                            "args": [
+                              {
+                                "is": "var",
+                                "id": "ctx",
+                                "counter": 25
+                              },
+                              {
+                                "is": "var",
+                                "id": "x",
+                                "counter": 23
+                              },
+                              {
+                                "is": "var",
+                                "id": "t",
+                                "counter": 24
+                              }
+                            ]
+                          },
+                          {
+                            "is": "var",
+                            "id": "y",
+                            "counter": 19
+                          },
+                          {
+                            "is": "var",
+                            "id": "t2",
+                            "counter": 21
+                          }
+                        ]
+                      },
+                      {
+                        "is": "var",
+                        "id": "y",
+                        "counter": 14
+                      },
+                      {
+                        "is": "var",
+                        "id": "t2",
+                        "counter": 16
+                      }
+                    ]
+                  },
+                  {
+                    "is": "var",
+                    "id": "y",
+                    "counter": 9
+                  },
+                  {
+                    "is": "var",
+                    "id": "t2",
+                    "counter": 11
+                  }
+                ]
+              },
+              {
+                "is": "var",
+                "id": "y",
+                "counter": 4
+              },
+              {
+                "is": "var",
+                "id": "t2",
+                "counter": 6
+              }
+            ]
+          }
+        ],
+        "premises": [
+          {
+            "rule": "next",
+            "relation": "member",
+            "args": [
+              {
+                "is": "var",
+                "id": "x",
+                "counter": 23
+              },
+              {
+                "is": "var",
+                "id": "t",
+                "counter": 24
+              },
+              {
+                "is": "con",
+                "from": "context",
+                "tag": "extend",
+                "args": [
+                  {
+                    "is": "con",
+                    "from": "context",
+                    "tag": "extend",
+                    "args": [
+                      {
+                        "is": "con",
+                        "from": "context",
+                        "tag": "extend",
+                        "args": [
+                          {
+                            "is": "con",
+                            "from": "context",
+                            "tag": "extend",
+                            "args": [
+                              {
+                                "is": "var",
+                                "id": "ctx",
+                                "counter": 25
+                              },
+                              {
+                                "is": "var",
+                                "id": "x",
+                                "counter": 23
+                              },
+                              {
+                                "is": "var",
+                                "id": "t",
+                                "counter": 24
+                              }
+                            ]
+                          },
+                          {
+                            "is": "var",
+                            "id": "y",
+                            "counter": 19
+                          },
+                          {
+                            "is": "var",
+                            "id": "t2",
+                            "counter": 21
+                          }
+                        ]
+                      },
+                      {
+                        "is": "var",
+                        "id": "y",
+                        "counter": 14
+                      },
+                      {
+                        "is": "var",
+                        "id": "t2",
+                        "counter": 16
+                      }
+                    ]
+                  },
+                  {
+                    "is": "var",
+                    "id": "y",
+                    "counter": 9
+                  },
+                  {
+                    "is": "var",
+                    "id": "t2",
+                    "counter": 11
+                  }
+                ]
+              }
+            ],
+            "premises": [
+              {
+                "rule": "next",
+                "relation": "member",
+                "args": [
+                  {
+                    "is": "var",
+                    "id": "x",
+                    "counter": 23
+                  },
+                  {
+                    "is": "var",
+                    "id": "t",
+                    "counter": 24
+                  },
+                  {
+                    "is": "con",
+                    "from": "context",
+                    "tag": "extend",
+                    "args": [
+                      {
+                        "is": "con",
+                        "from": "context",
+                        "tag": "extend",
+                        "args": [
+                          {
+                            "is": "con",
+                            "from": "context",
+                            "tag": "extend",
+                            "args": [
+                              {
+                                "is": "var",
+                                "id": "ctx",
+                                "counter": 25
+                              },
+                              {
+                                "is": "var",
+                                "id": "x",
+                                "counter": 23
+                              },
+                              {
+                                "is": "var",
+                                "id": "t",
+                                "counter": 24
+                              }
+                            ]
+                          },
+                          {
+                            "is": "var",
+                            "id": "y",
+                            "counter": 19
+                          },
+                          {
+                            "is": "var",
+                            "id": "t2",
+                            "counter": 21
+                          }
+                        ]
+                      },
+                      {
+                        "is": "var",
+                        "id": "y",
+                        "counter": 14
+                      },
+                      {
+                        "is": "var",
+                        "id": "t2",
+                        "counter": 16
+                      }
+                    ]
+                  }
+                ],
+                "premises": [
+                  {
+                    "rule": "next",
+                    "relation": "member",
+                    "args": [
+                      {
+                        "is": "var",
+                        "id": "x",
+                        "counter": 23
+                      },
+                      {
+                        "is": "var",
+                        "id": "t",
+                        "counter": 24
+                      },
+                      {
+                        "is": "con",
+                        "from": "context",
+                        "tag": "extend",
+                        "args": [
+                          {
+                            "is": "con",
+                            "from": "context",
+                            "tag": "extend",
+                            "args": [
+                              {
+                                "is": "var",
+                                "id": "ctx",
+                                "counter": 25
+                              },
+                              {
+                                "is": "var",
+                                "id": "x",
+                                "counter": 23
+                              },
+                              {
+                                "is": "var",
+                                "id": "t",
+                                "counter": 24
+                              }
+                            ]
+                          },
+                          {
+                            "is": "var",
+                            "id": "y",
+                            "counter": 19
+                          },
+                          {
+                            "is": "var",
+                            "id": "t2",
+                            "counter": 21
+                          }
+                        ]
+                      }
+                    ],
+                    "premises": [
+                      {
+                        "rule": "found",
+                        "relation": "member",
+                        "args": [
+                          {
+                            "is": "var",
+                            "id": "x",
+                            "counter": 23
+                          },
+                          {
+                            "is": "var",
+                            "id": "t",
+                            "counter": 24
+                          },
+                          {
+                            "is": "con",
+                            "from": "context",
+                            "tag": "extend",
+                            "args": [
+                              {
+                                "is": "var",
+                                "id": "ctx",
+                                "counter": 25
+                              },
+                              {
+                                "is": "var",
+                                "id": "x",
+                                "counter": 23
+                              },
+                              {
+                                "is": "var",
+                                "id": "t",
+                                "counter": 24
+                              }
+                            ]
+                          }
+                        ],
+                        "premises": []
+                      },
+                      {
+                        "rule": "prim",
+                        "relation": "prim_neq",
+                        "args": [
+                          {
+                            "is": "var",
+                            "id": "x",
+                            "counter": 23
+                          },
+                          {
+                            "is": "var",
+                            "id": "y",
+                            "counter": 19
+                          }
+                        ],
+                        "premises": []
+                      }
+                    ]
+                  },
+                  {
+                    "rule": "prim",
+                    "relation": "prim_neq",
+                    "args": [
+                      {
+                        "is": "var",
+                        "id": "x",
+                        "counter": 23
+                      },
+                      {
+                        "is": "var",
+                        "id": "y",
+                        "counter": 14
+                      }
+                    ],
+                    "premises": []
+                  }
+                ]
+              },
+              {
+                "rule": "prim",
+                "relation": "prim_neq",
+                "args": [
+                  {
+                    "is": "var",
+                    "id": "x",
+                    "counter": 23
+                  },
+                  {
+                    "is": "var",
+                    "id": "y",
+                    "counter": 9
+                  }
+                ],
+                "premises": []
+              }
+            ]
+          },
+          {
+            "rule": "prim",
+            "relation": "prim_neq",
+            "args": [
+              {
+                "is": "var",
+                "id": "x",
+                "counter": 23
+              },
+              {
+                "is": "var",
+                "id": "y",
+                "counter": 4
+              }
+            ],
+            "premises": []
+          }
+        ]
+      },
+      "constraints": {
+        "neq": [
+          {
+            "a": {
+              "is": "var",
+              "id": "x",
+              "counter": 23
+            },
+            "b": {
+              "is": "var",
+              "id": "y",
+              "counter": 19
+            }
+          },
+          {
+            "a": {
+              "is": "var",
+              "id": "x",
+              "counter": 23
+            },
+            "b": {
+              "is": "var",
+              "id": "y",
+              "counter": 14
+            }
+          },
+          {
+            "a": {
+              "is": "var",
+              "id": "x",
+              "counter": 23
+            },
+            "b": {
+              "is": "var",
+              "id": "y",
+              "counter": 9
+            }
+          },
+          {
+            "a": {
+              "is": "var",
+              "id": "x",
+              "counter": 23
+            },
+            "b": {
+              "is": "var",
+              "id": "y",
+              "counter": 4
+            }
+          }
+        ],
+        "not_con": []
+      }
+    }
+  ],
+  "count": 5
+}

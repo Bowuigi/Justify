@@ -1,339 +1,237 @@
-import { describe, expect, it } from 'vitest';
+import { fc, it } from '@fast-check/vitest';
+import { describe, expect } from 'vitest';
 
-import { AssocArray } from '../assoc-array.ts';
-import { cleanConstraints, conjN, eq, neq, run, type Term } from '../mk.ts';
-import { con, lit, var_, type VariableTerm } from './helpers.ts';
-
-type Solution = ReturnType<typeof run>[number];
+import { cleanConstraints, conjN, eq, neq, notCon, run } from '../mk.ts';
+import {
+  con,
+  conContainingVarArb,
+  distinctGroundPairArb,
+  emptySubst,
+  lit,
+  resolveTerm,
+  substitution,
+  termArb,
+  var_,
+  varArb,
+  type Solution,
+} from './helpers.ts';
 
 function expectUnchangedState(solution: Solution): void {
-  expect(solution.subst.data).toEqual([]);
+  expect(solution).toHaveBindings([]);
   expect(solution.log).toEqual([]);
   expect(solution.counter).toBe(0);
 }
 
-describe('neq with trivially different terms', () => {
-  it('succeeds for different literals', () => {
+describe('neq ground and bound terms', () => {
+  it('should succeed with unchanged state for different literals', () => {
     const solutions = run(1, neq(lit('a'), lit('b')));
 
     expect(solutions).toHaveLength(1);
     expectUnchangedState(solutions[0]!);
   });
 
-  it('succeeds for a literal and a constructor', () => {
-    const constr = con('term', 'pair', []);
-
-    const solutions = run(1, neq(lit('a'), constr));
-
-    expect(solutions).toHaveLength(1);
-    expectUnchangedState(solutions[0]!);
-  });
-
-  it('succeeds for constructors with different tags', () => {
-    const left = con('term', 'left', []);
-    const right = con('term', 'right', []);
-
-    const solutions = run(1, neq(left, right));
-
-    expect(solutions).toHaveLength(1);
-    expectUnchangedState(solutions[0]!);
-  });
-
-  it('succeeds for constructors with equal tags and different sources', () => {
-    const left = con('term', 'pair', []);
-    const right = con('other', 'pair', []);
-
-    const solutions = run(1, neq(left, right));
-
-    expect(solutions).toHaveLength(1);
-    expectUnchangedState(solutions[0]!);
-  });
-
-  it('succeeds for an occurs-check pair', () => {
-    const x = var_('x', 0);
-    const recursive = con('term', 'pair', [x]);
-
-    const solutions = run(1, neq(x, recursive));
-
-    expect(solutions).toHaveLength(1);
-    expectUnchangedState(solutions[0]!);
-  });
-});
-
-describe('neq with trivially equal terms', () => {
-  it('fails for identical variables', () => {
-    const x = var_('x', 0);
-
-    const solutions = run(1, neq(x, x));
-
-    expect(solutions).toHaveLength(0);
-  });
-
-  it('fails for equal literals', () => {
+  it('should fail for equal literals', () => {
     const solutions = run(1, neq(lit('a'), lit('a')));
 
-    expect(solutions).toHaveLength(0);
-  });
-});
-
-describe('neq with bound equal terms', () => {
-  it('fails for a variable bound to an equal literal', () => {
-    const x = var_('x', 0);
-
-    const solutions = run(1, conjN(eq(x, lit('a')), neq(x, lit('a'))));
-
-    expect(solutions).toHaveLength(0);
+    expect(solutions).toEqual([]);
   });
 
-  it('fails for a variable bound through a chain to an equal literal', () => {
+  it('should fail for a variable bound through a chain to an equal literal', () => {
     const x = var_('x', 0);
     const y = var_('y', 1);
 
     const solutions = run(1, conjN(eq(x, y), eq(y, lit('a')), neq(x, lit('a'))));
 
-    expect(solutions).toHaveLength(0);
-  });
-});
-
-describe('neq with equal constructors', () => {
-  it('fails for equal constructors', () => {
-    const left = con('term', 'pair', []);
-    const right = con('term', 'pair', []);
-
-    const solutions = run(1, neq(left, right));
-
-    expect(solutions).toHaveLength(0);
+    expect(solutions).toEqual([]);
   });
 
-  it('fails for nested constructors that become equal after bindings', () => {
+  it('should fail for nested constructors that become equal after bindings', () => {
     const x = var_('x', 0);
     const y = var_('y', 1);
-    const left = con('term', 'pair', [x]);
-    const right = con('term', 'pair', [y]);
+    const left = con('value', 'succ', [x]);
+    const right = con('value', 'succ', [y]);
 
     const solutions = run(1, conjN(eq(x, lit('a')), eq(y, lit('a')), neq(left, right)));
 
-    expect(solutions).toHaveLength(0);
+    expect(solutions).toEqual([]);
   });
 });
 
-describe('neq with deferred constraints', () => {
-  it('succeeds for a variable and a literal', () => {
-    const x = var_('x', 0);
-
-    const solutions = run(1, neq(x, lit('a')));
-
-    expect(solutions).toHaveLength(1);
-    expectUnchangedState(solutions[0]!);
-  });
-
-  it('succeeds for two variables', () => {
-    const x = var_('x', 0);
-    const y = var_('y', 1);
-
-    const solutions = run(1, neq(x, y));
-
-    expect(solutions).toHaveLength(1);
-    expectUnchangedState(solutions[0]!);
-  });
-
-  it('succeeds for a variable inside a constructor', () => {
-    const x = var_('x', 0);
-    const constr = con('term', 'pair', [lit('a')]);
-
-    const solutions = run(1, neq(x, constr));
-
-    expect(solutions).toHaveLength(1);
-    expectUnchangedState(solutions[0]!);
-  });
-
-  it('succeeds for variables inside both constructors', () => {
-    const x = var_('x', 0);
-    const y = var_('y', 1);
-    const left = con('term', 'pair', [x]);
-    const right = con('term', 'pair', [y]);
-
-    const solutions = run(1, neq(left, right));
-
-    expect(solutions).toHaveLength(1);
-    expectUnchangedState(solutions[0]!);
-  });
-});
-
-describe('neq constraint resolution', () => {
-  it('rejects a later binding that makes a variable equal to a literal', () => {
+describe('neq deferred resolution', () => {
+  it('should reject a later binding that makes a deferred constraint inconsistent', () => {
     const x = var_('x', 0);
 
     const solutions = run(1, conjN(neq(x, lit('a')), eq(x, lit('a'))));
 
-    expect(solutions).toHaveLength(0);
+    expect(solutions).toEqual([]);
   });
 
-  it('rejects an earlier binding that makes a variable equal to a literal', () => {
-    const x = var_('x', 0);
-
-    const solutions = run(1, conjN(eq(x, lit('a')), neq(x, lit('a'))));
-
-    expect(solutions).toHaveLength(0);
-  });
-
-  it('accepts a later binding that makes a variable different from a literal', () => {
+  it('should accept a later binding that satisfies a deferred constraint', () => {
     const x = var_('x', 0);
 
     const solutions = run(1, conjN(neq(x, lit('a')), eq(x, lit('b'))));
 
     expect(solutions).toHaveLength(1);
-    expect(solutions[0]?.subst.data).toEqual([{ key: x, value: lit('b') }]);
-    expect(solutions[0]?.log).toEqual([]);
-    expect(solutions[0]?.counter).toBe(0);
+    expect(solutions[0]!).toHaveBindings([[x, lit('b')]]);
+    expect(solutions[0]!.log).toEqual([]);
+    expect(solutions[0]!.counter).toBe(0);
   });
 
-  it('accepts an earlier binding that makes a variable different from a literal', () => {
-    const x = var_('x', 0);
-
-    const solutions = run(1, conjN(eq(x, lit('b')), neq(x, lit('a'))));
-
-    expect(solutions).toHaveLength(1);
-    expect(solutions[0]?.subst.data).toEqual([{ key: x, value: lit('b') }]);
-    expect(solutions[0]?.log).toEqual([]);
-    expect(solutions[0]?.counter).toBe(0);
-  });
-});
-
-describe('neq constraint resolution for variables', () => {
-  it('rejects a later binding that makes two variables equal', () => {
+  it('should reject a later binding that makes nested variables equal', () => {
     const x = var_('x', 0);
     const y = var_('y', 1);
-
-    const solutions = run(1, conjN(neq(x, y), eq(x, y)));
-
-    expect(solutions).toHaveLength(0);
-  });
-
-  it('rejects an earlier binding that makes two variables equal', () => {
-    const x = var_('x', 0);
-    const y = var_('y', 1);
-
-    const solutions = run(1, conjN(eq(x, y), neq(x, y)));
-
-    expect(solutions).toHaveLength(0);
-  });
-
-  it('accepts later bindings that make two variables different', () => {
-    const x = var_('x', 0);
-    const y = var_('y', 1);
-
-    const solutions = run(1, conjN(neq(x, y), eq(x, lit('a')), eq(y, lit('b'))));
-
-    expect(solutions).toHaveLength(1);
-    expect(solutions[0]?.subst.data).toEqual([
-      { key: x, value: lit('a') },
-      { key: y, value: lit('b') },
-    ]);
-    expect(solutions[0]?.log).toEqual([]);
-    expect(solutions[0]?.counter).toBe(0);
-  });
-
-  it('accepts earlier bindings that make two variables different', () => {
-    const x = var_('x', 0);
-    const y = var_('y', 1);
-
-    const solutions = run(1, conjN(eq(x, lit('a')), eq(y, lit('b')), neq(x, y)));
-
-    expect(solutions).toHaveLength(1);
-    expect(solutions[0]?.subst.data).toEqual([
-      { key: x, value: lit('a') },
-      { key: y, value: lit('b') },
-    ]);
-    expect(solutions[0]?.log).toEqual([]);
-    expect(solutions[0]?.counter).toBe(0);
-  });
-});
-
-describe('neq with nested constraint resolution', () => {
-  it('rejects a later binding that makes nested variables equal', () => {
-    const x = var_('x', 0);
-    const y = var_('y', 1);
-    const left = con('term', 'pair', [x]);
-    const right = con('term', 'pair', [y]);
+    const left = con('value', 'succ', [x]);
+    const right = con('value', 'succ', [y]);
 
     const solutions = run(1, conjN(neq(left, right), eq(x, y)));
 
-    expect(solutions).toHaveLength(0);
+    expect(solutions).toEqual([]);
   });
 
-  it('rejects an earlier binding that makes nested variables equal', () => {
+  it('should accept bindings that make nested variables different regardless of order', () => {
     const x = var_('x', 0);
     const y = var_('y', 1);
-    const left = con('term', 'pair', [x]);
-    const right = con('term', 'pair', [y]);
+    const left = con('value', 'succ', [x]);
+    const right = con('value', 'succ', [y]);
 
-    const solutions = run(1, conjN(eq(x, y), neq(left, right)));
+    const before = run(1, conjN(neq(left, right), eq(x, lit('a')), eq(y, lit('b'))));
+    const after = run(1, conjN(eq(x, lit('a')), eq(y, lit('b')), neq(left, right)));
 
-    expect(solutions).toHaveLength(0);
+    expect(before).toHaveLength(1);
+    expect(after).toHaveLength(1);
+    expect(before[0]!).toHaveBindings([
+      [x, lit('a')],
+      [y, lit('b')],
+    ]);
+    expect(after[0]!).toHaveBindings([
+      [x, lit('a')],
+      [y, lit('b')],
+    ]);
+  });
+
+  it('should enforce combined neq and notCon constraints on the same variable', () => {
+    const x = var_('x', 0);
+    const zero = con('value', 'zero', []);
+    const one = con('value', 'succ', [zero]);
+
+    const blockedByNotCon = run(1, conjN(neq(x, zero), notCon('value', 'succ', x), eq(x, one)));
+    const blockedByNeq = run(1, conjN(neq(x, zero), notCon('value', 'succ', x), eq(x, zero)));
+    const allowed = run(1, conjN(neq(x, zero), notCon('value', 'succ', x), eq(x, lit('ok'))));
+
+    expect(blockedByNotCon).toEqual([]);
+    expect(blockedByNeq).toEqual([]);
+    expect(allowed).toHaveLength(1);
+    expect(allowed[0]!).toHaveNoCleanedConstraints();
   });
 });
 
-describe('neq with different nested constraint resolution', () => {
-  it('accepts later bindings that make nested variables different', () => {
-    const x = var_('x', 0);
-    const y = var_('y', 1);
-    const left = con('term', 'pair', [x]);
-    const right = con('term', 'pair', [y]);
-
-    const solutions = run(1, conjN(neq(left, right), eq(x, lit('a')), eq(y, lit('b'))));
-
-    expect(solutions).toHaveLength(1);
-    expect(solutions[0]?.subst.data).toEqual([
-      { key: x, value: lit('a') },
-      { key: y, value: lit('b') },
-    ]);
-    expect(solutions[0]?.log).toEqual([]);
-    expect(solutions[0]?.counter).toBe(0);
-  });
-
-  it('accepts earlier bindings that make nested variables different', () => {
-    const x = var_('x', 0);
-    const y = var_('y', 1);
-    const left = con('term', 'pair', [x]);
-    const right = con('term', 'pair', [y]);
-
-    const solutions = run(1, conjN(eq(x, lit('a')), eq(y, lit('b')), neq(left, right)));
-
-    expect(solutions).toHaveLength(1);
-    expect(solutions[0]?.subst.data).toEqual([
-      { key: x, value: lit('a') },
-      { key: y, value: lit('b') },
-    ]);
-    expect(solutions[0]?.log).toEqual([]);
-    expect(solutions[0]?.counter).toBe(0);
-  });
-});
-
-describe('cleanConstraints for neq with unbound variables', () => {
-  const emptySubst = new AssocArray<VariableTerm, Term>([]);
+describe('cleanConstraints for neq', () => {
   const zero = con('value', 'zero', []);
   const one = con('value', 'succ', [zero]);
   const x = var_('x', 0);
   const y = var_('y', 1);
 
-  it('prunes neq(pair(x, zero), pair(x, succ(zero))) because it cannot unify', () => {
+  it('should prune an unsatisfiable constraint with identical unbound variables', () => {
     const neqPair = { a: con('value', 'pair', [x, zero]), b: con('value', 'pair', [x, one]) };
-    expect(cleanConstraints({ neq: [neqPair], not_con: [] }, emptySubst).neq).toEqual([]);
+
+    const cleaned = cleanConstraints({ neq: [neqPair], not_con: [] }, emptySubst);
+
+    expect(cleaned.neq).toEqual([]);
   });
 
-  it('prunes neq(pair(x, zero), pair(y, succ(zero))) because it cannot unify', () => {
+  it('should prune an unsatisfiable constraint with distinct unbound variables', () => {
     const neqPair = { a: con('value', 'pair', [x, zero]), b: con('value', 'pair', [y, one]) };
-    expect(cleanConstraints({ neq: [neqPair], not_con: [] }, emptySubst).neq).toEqual([]);
+
+    const cleaned = cleanConstraints({ neq: [neqPair], not_con: [] }, emptySubst);
+
+    expect(cleaned.neq).toEqual([]);
   });
 
-  it('prunes neq(x, pair(x)) because the occurs check prevents unification', () => {
-    const neqOccurs = { a: x, b: con('value', 'pair', [x]) };
-    expect(cleanConstraints({ neq: [neqOccurs], not_con: [] }, emptySubst).neq).toEqual([]);
-  });
-
-  it('keeps neq(pair(x, zero), pair(y, zero)) because x = y still unifies', () => {
+  it('should keep a constraint whose unbound variables can still unify', () => {
     const neqPair = { a: con('value', 'pair', [x, zero]), b: con('value', 'pair', [y, zero]) };
-    expect(cleanConstraints({ neq: [neqPair], not_con: [] }, emptySubst).neq).toEqual([neqPair]);
+
+    const cleaned = cleanConstraints({ neq: [neqPair], not_con: [] }, emptySubst);
+
+    expect(cleaned.neq).toEqual([neqPair]);
   });
+
+  it('should resolve variables through a non-empty substitution before pruning or keeping', () => {
+    const satisfiedPair = { a: x, b: y };
+    const pendingPair = { a: con('value', 'succ', [x]), b: con('value', 'succ', [y]) };
+    const prunedSubst = substitution([
+      [x, zero],
+      [y, one],
+    ]);
+    const walkedSubst = substitution([[x, lit('known')]]);
+
+    const pruned = cleanConstraints({ neq: [satisfiedPair], not_con: [] }, prunedSubst);
+    const walked = cleanConstraints({ neq: [pendingPair], not_con: [] }, walkedSubst);
+
+    expect(pruned.neq).toEqual([]);
+    expect(walked.neq).toEqual([
+      { a: con('value', 'succ', [lit('known')]), b: con('value', 'succ', [y]) },
+    ]);
+  });
+});
+
+describe('neq properties', () => {
+  it.prop([termArb])('should satisfy irreflexivity for every term', term => {
+    const solutions = run(1, neq(term, term));
+
+    expect(solutions).toEqual([]);
+  });
+
+  it.prop([termArb, termArb])('should satisfy symmetry for every pair of terms', (left, right) => {
+    const forward = run(1, neq(left, right));
+    const backward = run(1, neq(right, left));
+
+    expect(forward.length).toBe(backward.length);
+    if (forward.length === 1) {
+      const cleanForward = cleanConstraints(forward[0]!.constraints, forward[0]!.subst);
+      const cleanBackward = cleanConstraints(backward[0]!.constraints, backward[0]!.subst);
+      expect(cleanForward.neq.length).toBe(cleanBackward.neq.length);
+      expect(cleanForward.not_con).toEqual([]);
+      expect(cleanBackward.not_con).toEqual([]);
+    }
+  });
+
+  it.prop([distinctGroundPairArb])(
+    'should succeed and clean away for distinct ground terms',
+    ([left, right]) => {
+      const solutions = run(1, neq(left, right));
+
+      expect(solutions).toHaveLength(1);
+      expectUnchangedState(solutions[0]!);
+      expect(solutions[0]!).toHaveNoCleanedConstraints();
+    },
+  );
+
+  it.prop([varArb.chain(target => fc.tuple(fc.constant(target), conContainingVarArb(target)))])(
+    'should succeed and clean away for an occurs-check pair',
+    ([target, recursive]) => {
+      const solutions = run(1, neq(target, recursive));
+
+      expect(solutions).toHaveLength(1);
+      expectUnchangedState(solutions[0]!);
+      expect(solutions[0]!).toHaveNoCleanedConstraints();
+    },
+  );
+
+  it.prop([varArb, termArb, termArb])(
+    'should behave the same whether neq runs before or after eq',
+    (variable, forbidden, bound) => {
+      const neqFirst = run(1, conjN(neq(variable, forbidden), eq(variable, bound)));
+      const eqFirst = run(1, conjN(eq(variable, bound), neq(variable, forbidden)));
+
+      expect(neqFirst.length).toBe(eqFirst.length);
+      if (neqFirst.length === 1) {
+        expect(resolveTerm(variable, neqFirst[0]!.subst)).toEqual(
+          resolveTerm(variable, eqFirst[0]!.subst),
+        );
+        expect(cleanConstraints(neqFirst[0]!.constraints, neqFirst[0]!.subst)).toEqual(
+          cleanConstraints(eqFirst[0]!.constraints, eqFirst[0]!.subst),
+        );
+      }
+    },
+  );
 });

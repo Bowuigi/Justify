@@ -1,0 +1,5 @@
+{
+  "extends": "../../tsconfig.json",
+  "include": ["vitest.d.ts", "../validator/vitest.d.ts", "**/*"],
+  "exclude": []
+}

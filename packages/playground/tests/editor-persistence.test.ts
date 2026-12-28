@@ -1,6 +1,7 @@
+import { fc, it as fcIt } from '@fast-check/vitest';
 import { useModel } from '@preact/signals';
 import { renderHook } from '@testing-library/preact';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import baseSystem from '../base-system.jtf.md?raw';
 import {
@@ -11,10 +12,7 @@ import {
   writeStoredBuffer,
 } from '../hooks/use-editor-persistence.ts';
 import { type LiveSystemModel, LiveSystemModelClass } from '../models/live-system.ts';
-
-function changeDescription(source: string, description: string): string {
-  return source.replace(/^description: .*$/m, `description: ${description}`);
-}
+import { changeDescription, whitespaceArb } from './helpers.ts';
 
 function createPersisted(initialBuffer: string | null): LiveSystemModel {
   const { result } = renderHook(() => {
@@ -26,33 +24,12 @@ function createPersisted(initialBuffer: string | null): LiveSystemModel {
   return result.current;
 }
 
-beforeEach(() => {
-  localStorage.clear();
-});
-
-afterEach(() => {
-  vi.useRealTimers();
-  vi.restoreAllMocks();
-});
-
-describe('editor buffer storage', () => {
-  it('reads a stored buffer', () => {
-    localStorage.setItem(BUFFER_KEY, 'stored buffer');
-
-    expect(readStoredBuffer()).toEqual({ buffer: 'stored buffer', error: false });
-  });
-
-  it('returns null for a missing buffer', () => {
+describe('editor buffer reading and writing', () => {
+  it('should return null for a missing buffer', () => {
     expect(readStoredBuffer()).toEqual({ buffer: null, error: false });
   });
 
-  it('returns null for empty and whitespace-only values', () => {
-    localStorage.setItem(BUFFER_KEY, '   \n\t');
-
-    expect(readStoredBuffer()).toEqual({ buffer: null, error: false });
-  });
-
-  it('returns an absent buffer and an error flag when reading throws', () => {
+  it('should return an absent buffer and error flag when reading throws', () => {
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
       throw new Error('storage blocked');
     });
@@ -60,12 +37,14 @@ describe('editor buffer storage', () => {
     expect(readStoredBuffer()).toEqual({ buffer: null, error: true });
   });
 
-  it('writes a stored buffer', () => {
-    expect(writeStoredBuffer('buffer')).toBe(true);
+  it('should write a stored buffer', () => {
+    const written = writeStoredBuffer('buffer');
+
+    expect(written).toBe(true);
     expect(localStorage.getItem(BUFFER_KEY)).toBe('buffer');
   });
 
-  it('returns false when writing throws', () => {
+  it('should return false when writing throws', () => {
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       throw new Error('storage blocked');
     });
@@ -74,8 +53,26 @@ describe('editor buffer storage', () => {
   });
 });
 
-describe('editor startup resolver', () => {
-  it('uses a valid stored buffer as the base', () => {
+describe('editor buffer properties', () => {
+  fcIt.prop([fc.string().filter(value => value.trim() !== '')])(
+    'should round-trip any non-whitespace buffer through localStorage',
+    value => {
+      localStorage.clear();
+
+      expect(writeStoredBuffer(value)).toBe(true);
+      expect(readStoredBuffer()).toEqual({ buffer: value, error: false });
+    },
+  );
+
+  fcIt.prop([whitespaceArb])('should treat any whitespace-only stored buffer as absent', ws => {
+    localStorage.setItem(BUFFER_KEY, ws);
+
+    expect(readStoredBuffer()).toEqual({ buffer: null, error: false });
+  });
+});
+
+describe('resolveEditorStartup', () => {
+  it('should use a valid stored buffer as the base', () => {
     const stored = changeDescription(baseSystem, 'Stored valid');
     localStorage.setItem(BUFFER_KEY, stored);
 
@@ -85,7 +82,7 @@ describe('editor startup resolver', () => {
     expect(startup.initialBuffer).toBeNull();
   });
 
-  it('falls back to the base system for an invalid stored buffer', () => {
+  it('should fall back to the base system for an invalid stored buffer', () => {
     const invalid = changeDescription(baseSystem, '[');
     localStorage.setItem(BUFFER_KEY, invalid);
 
@@ -95,14 +92,16 @@ describe('editor startup resolver', () => {
     expect(startup.initialBuffer).toBe(invalid);
   });
 
-  it('uses the base system when nothing is stored', () => {
+  it('should use the base system when nothing is stored', () => {
     const startup = resolveEditorStartup(baseSystem);
 
     expect(startup.baseSource).toBe(baseSystem);
     expect(startup.initialBuffer).toBeNull();
   });
 
-  it('reports a storage read error', () => {
+  // Suspected bug: `index.tsx` ignores `startup.storageError`, and
+  // `useEditorPersistence` ignores the boolean returned by `writeStoredBuffer`.
+  it('should report a storage read error', () => {
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
       throw new Error('storage blocked');
     });
@@ -114,38 +113,31 @@ describe('editor startup resolver', () => {
   });
 });
 
-describe('editor persistence', () => {
-  it('saves the buffer after the validation tick', () => {
+describe('useEditorPersistence', () => {
+  it.for([
+    { label: 'valid', description: 'Changed' },
+    { label: 'invalid', description: '[' },
+  ])('should save a $label buffer after the validation tick', ({ description }) => {
     vi.useFakeTimers();
     const live = createPersisted(null);
-    const changed = changeDescription(baseSystem, 'Changed');
+    const updated = changeDescription(baseSystem, description);
 
-    live.editorBuffer.value = changed;
+    live.editorBuffer.value = updated;
     vi.advanceTimersByTime(300);
 
-    expect(localStorage.getItem(BUFFER_KEY)).toBe(changed);
+    expect(localStorage.getItem(BUFFER_KEY)).toBe(updated);
   });
 
-  it('saves an invalid buffer after the validation tick', () => {
-    vi.useFakeTimers();
-    const live = createPersisted(null);
-    const invalid = changeDescription(baseSystem, '[');
-
-    live.editorBuffer.value = invalid;
-    vi.advanceTimersByTime(300);
-
-    expect(localStorage.getItem(BUFFER_KEY)).toBe(invalid);
-  });
-
-  it('restores the initial buffer after mount', () => {
+  it('should restore the initial buffer after mount', () => {
     const stored = changeDescription(baseSystem, 'Restored');
+
     const live = createPersisted(stored);
 
     expect(live.editorBuffer.peek()).toBe(stored);
     expect(localStorage.getItem(BUFFER_KEY)).toBe(stored);
   });
 
-  it('keeps the base buffer when there is nothing to restore', () => {
+  it('should keep the base buffer when there is nothing to restore', () => {
     const live = createPersisted(null);
 
     expect(live.editorBuffer.peek()).toBe(baseSystem);

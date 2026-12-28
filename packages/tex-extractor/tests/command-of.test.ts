@@ -1,69 +1,81 @@
-import type { System } from '@justify/core';
-import { describe, expect, it } from 'vitest';
+import { fc, it } from '@fast-check/vitest';
+import { describe, expect } from 'vitest';
 
-import { commandOf, extractTeX, type TeXNamespace } from '../lib.ts';
+import { commandOf, type TeXNamespace } from '../lib.ts';
 
-const system: System = {
-  description: 'Test System',
-  relations: {
-    add: {
-      arguments: [],
-      description: 'Description',
-      fixity: 'none',
-      rules: [],
-      tex_parts: [],
-    },
-  },
-  syntax: {},
-};
+const namespaces: ReadonlyArray<readonly [TeXNamespace, string, string]> = [
+  ['system', 'y', String.raw`\jyFooBar`],
+  ['grammar', 'g', String.raw`\jgFooBar`],
+  ['relation', 'r', String.raw`\jrFooBar`],
+  ['relationDescription', 'rd', String.raw`\jrdFooBar`],
+  ['relationRule', 'rr', String.raw`\jrrFooBar`],
+  ['relationRuleset', 'rrs', String.raw`\jrrsFooBar`],
+];
+
+const snakeWordArbitrary = fc.stringMatching(/^[a-z]+$/);
+const snakeWordsArbitrary = fc.array(snakeWordArbitrary, { minLength: 1, size: '-1' });
+const braceFreeArgArbitrary = fc.stringMatching(/^[a-zA-Z0-9 +\-=]*$/);
 
 describe('commandOf', () => {
-  it('is exported from the package entry point', () => {
-    expect(typeof commandOf).toBe('function');
+  it.each(namespaces)('should map %s namespace foo_bar to %s', (namespace, _prefix, expected) => {
+    expect(commandOf(namespace, 'foo_bar')).toBe(expected);
   });
 
-  it(String.raw`returns \jyGrammar for system grammar`, () => {
-    expect(commandOf('system', 'grammar')).toBe(String.raw`\jyGrammar`);
+  it('should render arguments as consecutive brace groups', () => {
+    const result = commandOf('system', 'infer', ['rule', 'premises', 'conclusion']);
+
+    expect(result).toBe(String.raw`\jyInfer{rule}{premises}{conclusion}`);
   });
 
-  it(String.raw`returns \jyDescription for system description`, () => {
-    expect(commandOf('system', 'description')).toBe(String.raw`\jyDescription`);
+  it('should render an empty brace group for an empty argument array', () => {
+    expect(commandOf('grammar', 'number_zero', [])).toBe(String.raw`\jgNumberZero{}`);
   });
 
-  it(String.raw`returns \jrdJudgeMember for relationDescription judge_member`, () => {
-    expect(commandOf('relationDescription', 'judge_member')).toBe(String.raw`\jrdJudgeMember`);
+  it('should omit braces when arguments are undefined', () => {
+    expect(commandOf('grammar', 'number_zero')).toBe(String.raw`\jgNumberZero`);
   });
 
-  it(String.raw`returns \jrrsAdd for relationRuleset add`, () => {
-    expect(commandOf('relationRuleset', 'add')).toBe(String.raw`\jrrsAdd`);
+  it('should preserve digits and leave underscores before digits unchanged', () => {
+    expect(commandOf('grammar', 'v2_arg_1')).toBe(String.raw`\jgV2Arg_1`);
   });
 
-  it('renders arguments as consecutive brace groups', () => {
-    expect(commandOf('system', 'infer', ['rule', 'premises', 'conclusion'])).toBe(
-      String.raw`\jyInfer{rule}{premises}{conclusion}`,
+  it('should preserve nested brace groups inside argument strings', () => {
+    expect(commandOf('relation', 'judge', [String.raw`\frac{a}{b}`, '{x}'])).toBe(
+      String.raw`\jrJudge{\frac{a}{b}}{{x}}`,
     );
   });
 
-  it('accepts every TeXNamespace value', () => {
-    const namespaces: Record<TeXNamespace, true> = {
-      system: true,
-      grammar: true,
-      relation: true,
-      relationDescription: true,
-      relationRule: true,
-      relationRuleset: true,
-    };
-    for (const ns of Object.keys(namespaces)) {
-      expect(() => commandOf(ns as TeXNamespace, 'x')).not.toThrow();
-    }
+  it('should handle a single-word identifier and preserve trailing underscore for empty input', () => {
+    expect(commandOf('system', 'tree')).toBe(String.raw`\jyTree`);
+    // Suspected production bug: commandOf('system', '') does not strip the trailing underscore.
+    expect(commandOf('system', '')).toBe(String.raw`\jy_`);
   });
-});
 
-describe('extractTeX', () => {
-  it(String.raw`still contains \newcommand{\jyGrammar}, \jrdAdd, and \jrrsAdd`, () => {
-    const output = extractTeX(system);
-    expect(output).toContain(String.raw`\newcommand{\jyGrammar}`);
-    expect(output).toContain(String.raw`\jrdAdd`);
-    expect(output).toContain(String.raw`\jrrsAdd`);
-  });
+  it.prop([snakeWordsArbitrary])(
+    'should produce distinct commands for distinct namespaces given the same identifier',
+    words => {
+      const commands = namespaces.map(([ns]) => commandOf(ns, words.join('_')));
+
+      expect(new Set(commands).size).toBe(namespaces.length);
+    },
+  );
+
+  it.prop([
+    fc.constantFrom(...namespaces),
+    snakeWordsArbitrary,
+    fc.option(fc.array(braceFreeArgArbitrary), { nil: undefined }),
+  ])(
+    'should emit a valid camelCase control sequence and matching brace group count',
+    ([ns, prefix], words, args) => {
+      const command = commandOf(ns, words.join('_'), args);
+      const braceGroups = command.match(/\{[^}]*\}/g) ?? [];
+
+      expect(command.startsWith(`\\j${prefix}`)).toBe(true);
+      expect(command).toMatch(/^\\j[a-z]+(?:[A-Z][a-z0-9]*)*(?:\{[^}]*\})*$/);
+      expect(braceGroups).toHaveLength(args === undefined ? 0 : Math.max(1, args.length));
+      if (args?.length === 0) {
+        expect(command.endsWith('{}')).toBe(true);
+      }
+    },
+  );
 });

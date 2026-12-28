@@ -1,0 +1,12 @@
+{
+  "name": "@justify/test-utils",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./builders.ts": "./builders.ts",
+    "./examples.ts": "./examples.ts"
+  },
+  "dependencies": {
+    "@justify/core": "*"
+  }
+}

@@ -85,6 +85,7 @@ export function convertTermWithPool(sterm: STerm, pool: VarPool, literals: Array
     if (literals.includes(sterm.to)) {
       return { is: 'lit', id: sterm.to };
     }
+    // oxlint-disable-next-line justify/no-in-record-lookup
     if (sterm.to in pool) {
       return pool[sterm.to]!;
     }

@@ -1,12 +1,19 @@
 {
   "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
   "packageManager": "npm",
-  "reporters": ["html", "clear-text", "progress"],
+  "reporters": ["html", "json", "clear-text", "progress"],
   "testRunner": "vitest",
+  "vitest": {
+    "configFile": "vitest.config.ts",
+    "related": true
+  },
+  "checkers": ["typescript"],
+  "tsconfigFile": "tsconfig.stryker.json",
   "coverageAnalysis": "perTest",
   "disableTypeChecks": false,
   "incremental": true,
-  "ignoreStatic": true,
+  "ignoreStatic": false,
+  "dryRunTimeoutMinutes": 10,
   "concurrency": 2,
   "thresholds": {
     "high": 80,
@@ -15,11 +22,13 @@
   },
   "mutate": [
     "packages/**/*.+(ts|tsx)",
+    "!packages/**/*.d.ts",
     "!packages/*/tests/**",
     "!packages/*/codegen/**",
     "!packages/*/test-setup.ts",
     "!packages/*/vitest.config.ts",
     "!packages/*/vite.config.ts",
+    "!packages/test-utils/**",
     "!packages/playground/playwright.config.ts",
     "!packages/playground/e2e/**"
   ]

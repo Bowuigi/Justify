@@ -1,42 +1,42 @@
 {
   "skills": {
     "bow-communication": {
-      "commit": "3dd2b0880a491e88c320a2328bd6c10a0ef6f640",
-      "computedHash": "8d6523b48b86248fdcb6c1f08e13b36d5c07e3f57e27ded2b5975aa5fd3f2d13",
+      "commit": "b72e3b5292f3d95873fecbf58c6d178163c5a49a",
+      "computedHash": "303fd870744f6e725078c19332e013697e5ff837ad533e05f828742c15b71158",
       "skillPath": "bow-communication/SKILL.md",
       "source": "Bowuigi/skills",
       "sourceType": "github"
     },
     "bow-feature-plan": {
-      "commit": "3dd2b0880a491e88c320a2328bd6c10a0ef6f640",
+      "commit": "b72e3b5292f3d95873fecbf58c6d178163c5a49a",
       "computedHash": "85ac51a1291c4e1bca093f0b79833ffdc2a76b157f8dc665baf18658c8a4a2c5",
       "skillPath": "bow-feature-plan/SKILL.md",
       "source": "Bowuigi/skills",
       "sourceType": "github"
     },
     "bow-icons": {
-      "commit": "3dd2b0880a491e88c320a2328bd6c10a0ef6f640",
+      "commit": "b72e3b5292f3d95873fecbf58c6d178163c5a49a",
       "computedHash": "bc1555cfdcbadce2270ce0a20df6a8bc6b84679dfb7e5e1a549fa4ec9c614ae9",
       "skillPath": "bow-icons/SKILL.md",
       "source": "Bowuigi/skills",
       "sourceType": "github"
     },
     "bow-implement-plan": {
-      "commit": "3dd2b0880a491e88c320a2328bd6c10a0ef6f640",
+      "commit": "b72e3b5292f3d95873fecbf58c6d178163c5a49a",
       "computedHash": "2d1a80cb41a24e14e75bf928dae29a686fe0c1b7c4f727c647d389736aca24b6",
       "skillPath": "bow-implement-plan/SKILL.md",
       "source": "Bowuigi/skills",
       "sourceType": "github"
     },
     "bow-testing": {
-      "commit": "3dd2b0880a491e88c320a2328bd6c10a0ef6f640",
-      "computedHash": "4173267eec15f9c1ceb78db941111d6c1b23cd231b3f80671cc8d3566eddf27d",
+      "commit": "b72e3b5292f3d95873fecbf58c6d178163c5a49a",
+      "computedHash": "884f1b4ff13392b104fa03b0562d000a58c53a86990e18b9a8ae42bc8b8a5b7f",
       "skillPath": "bow-testing/SKILL.md",
       "source": "Bowuigi/skills",
       "sourceType": "github"
     },
     "code-review": {
-      "commit": "688f28b1fffc493a91d0d92f4a41ec1a8a853194",
+      "commit": "a4351dd7ce7ab86cc94a183efb05abaccbae2470",
       "computedHash": "1bcd7a01fbe7aac807def8ae9248b2c30ee8ccf0c4b66971de1b2f44eb8fcd9f",
       "skillPath": "skills/engineering/code-review/SKILL.md",
       "source": "mattpocock/skills",
@@ -50,7 +50,7 @@
       "sourceType": "github"
     },
     "diagnosing-bugs": {
-      "commit": "688f28b1fffc493a91d0d92f4a41ec1a8a853194",
+      "commit": "a4351dd7ce7ab86cc94a183efb05abaccbae2470",
       "computedHash": "87c78ae966e591f9ceb177789cc5cc9de69277cd26679ffd36ca5300f430d513",
       "skillPath": "skills/engineering/diagnosing-bugs/SKILL.md",
       "source": "mattpocock/skills",
@@ -64,7 +64,7 @@
       "sourceType": "github"
     },
     "retro": {
-      "commit": "688f28b1fffc493a91d0d92f4a41ec1a8a853194",
+      "commit": "a4351dd7ce7ab86cc94a183efb05abaccbae2470",
       "computedHash": "b8a9784599cae6ee8fcb214ae02ed857a1b36503ea1bc82bbe9fd8c149a87aaf",
       "skillPath": "skills/engineering/retro/SKILL.md",
       "source": "mattpocock/skills",
@@ -78,7 +78,7 @@
       "sourceType": "github"
     },
     "writing-for-agents": {
-      "commit": "688f28b1fffc493a91d0d92f4a41ec1a8a853194",
+      "commit": "a4351dd7ce7ab86cc94a183efb05abaccbae2470",
       "computedHash": "e79a2476b2417b228922453478d9505a6b9af19f3a412e560728ce62ed3555ca",
       "skillPath": "skills/productivity/writing-for-agents/SKILL.md",
       "source": "mattpocock/skills",

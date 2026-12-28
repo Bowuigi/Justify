@@ -1,21 +1,18 @@
 import { fc, it } from '@fast-check/vitest';
 import type { Diagnostic } from '@justify/core';
-import { validateSystem } from '@justify/validator';
 import { describe, expect } from 'vitest';
 
 import { metadataExtension } from '../extensions.ts';
 import { runPipeline, type Extension } from '../mod.ts';
 import { extract } from './helpers.ts';
 
-const NATURAL_NUMBERS = String.raw`---
-description: Starter System, natural numbers
+const NORMALIZATION_SAMPLE = String.raw`---
+description: Casing, tilde, and whitespace normalization
 ---
 
 #   Syntax
 
 ##  Number
-
-Standard natural numbers defined by zero and a successor.
 
 ~~~jtf-syntax
 desc: Natural number
@@ -74,15 +71,15 @@ const markdownChunk = fc.oneof(
 
 const markdownArbitrary = fc.array(markdownChunk).map(chunks => chunks.join('\n'));
 
-function captureScope(markdown: string): {
+function captureScopes(markdown: string): {
   diagnostics: Array<Diagnostic>;
-  scope: Array<string>;
+  scopes: Array<Array<string>>;
 } {
-  let scope: Array<string> = [];
+  const scopes: Array<Array<string>> = [];
   const spyExtension: Extension = {
     handledLanguages: ['spy'],
     call(input) {
-      ({ scope } = input);
+      scopes.push(input.scope);
       return [];
     },
   };
@@ -90,15 +87,15 @@ function captureScope(markdown: string): {
     metadataExtension,
     spyExtension,
   ]);
-  return { diagnostics, scope };
+  return { diagnostics, scopes };
 }
 
-describe('runPipeline extraction', () => {
-  it('should extract a valid system and normalize heading case and whitespace', () => {
-    const { extracted, diagnostics } = extract(NATURAL_NUMBERS, 'nat.jtf.md');
+describe('runPipeline normalization and CRLF', () => {
+  it('should normalize heading case, extra spaces, and tilde fences into a valid system', () => {
+    const { extracted, diagnostics } = extract(NORMALIZATION_SAMPLE, 'norm.jtf.md');
 
     expect(diagnostics).toEqual([]);
-    expect(extracted.description).toBe('Starter System, natural numbers');
+    expect(extracted.description).toBe('Casing, tilde, and whitespace normalization');
     expect(extracted.syntax.number).toEqual({
       description: 'Natural number',
       suggestions: ['n', 'm', 'k'],
@@ -120,28 +117,53 @@ describe('runPipeline extraction', () => {
       ],
     });
     expect(extracted.relations.add?.fixity).toBe('infix');
-    expect(validateSystem(extracted, 'nat.jtf.md')).toEqual([]);
+    expect(extracted).toBeAValidSystem();
+  });
+
+  it('should report a rule parse error on CRLF line endings inside jtf-rule', () => {
+    // Suspected production bug: rule.peggyjs only accepts "\n" and rejects "\r\n".
+    const crlf = NORMALIZATION_SAMPLE.replaceAll('\n', '\r\n');
+
+    const { extracted, diagnostics } = extract(crlf, 'crlf.jtf.md');
+
+    expect(extracted.syntax.number?.grammar).toHaveLength(2);
+    expect(diagnostics).toMatchDiagnostics([
+      {
+        source: 'crlf.jtf.md',
+        origin: 'markdown-dsl',
+        message: [expect.stringContaining(String.raw`but "\r" found`)],
+      },
+    ]);
   });
 });
 
 describe('runPipeline heading scope', () => {
+  it('should report an empty scope for blocks before any heading', () => {
+    const markdown = '---\ndescription: Test\n---\n\n~~~jtf-spy\nx\n~~~\n';
+
+    const { diagnostics, scopes } = captureScopes(markdown);
+
+    expect(diagnostics).toEqual([]);
+    expect(scopes).toEqual([[]]);
+  });
+
   it('should start with an empty scope when a depth-2 heading appears before depth-1', () => {
     const markdown = '---\ndescription: Test\n---\n\n## Only\n\n~~~jtf-spy\nx\n~~~\n';
 
-    const { diagnostics, scope } = captureScope(markdown);
+    const { diagnostics, scopes } = captureScopes(markdown);
 
     expect(diagnostics).toEqual([]);
-    expect(scope).toEqual(['only']);
+    expect(scopes).toEqual([['only']]);
   });
 
-  it('should trim leading and trailing whitespace decoded from heading entities', () => {
+  it('should capture separate normalized scopes across multiple blocks in sequence', () => {
     const markdown =
-      '---\ndescription: Test\n---\n\n# &#32;Relations&#32;\n\n## &#32;MyRel&#32;\n\n~~~jtf-spy\nx\n~~~\n';
+      '---\ndescription: Test\n---\n\n~~~jtf-spy\na\n~~~\n\n# SyNtAx\n\n## NuMbEr\n\n~~~jtf-spy\nb\n~~~\n\n# &#32;Relations&#32;\n\n## &#32;MyRel&#32;\n\n~~~jtf-spy\nc\n~~~\n';
 
-    const { diagnostics, scope } = captureScope(markdown);
+    const { diagnostics, scopes } = captureScopes(markdown);
 
     expect(diagnostics).toEqual([]);
-    expect(scope).toEqual(['relations', 'myrel']);
+    expect(scopes).toEqual([[], ['syntax', 'number'], ['relations', 'myrel']]);
   });
 });
 
@@ -152,7 +174,7 @@ describe('runPipeline diagnostics', () => {
     const { extracted, diagnostics } = extract(markdown, 'empty.jtf.md');
 
     expect(extracted.description).toBe('');
-    expect(diagnostics).toEqual([
+    expect(diagnostics).toMatchDiagnostics([
       {
         source: 'empty.jtf.md',
         origin: 'markdown-dsl',
@@ -168,7 +190,7 @@ describe('runPipeline diagnostics', () => {
 
     const { diagnostics } = extract(markdown, 'bad-meta.jtf.md');
 
-    expect(diagnostics).toEqual([
+    expect(diagnostics).toMatchDiagnostics([
       {
         source: 'bad-meta.jtf.md',
         origin: 'markdown-dsl',
@@ -181,15 +203,13 @@ describe('runPipeline diagnostics', () => {
       },
     ]);
   });
-});
 
-describe('runPipeline block diagnostics', () => {
   it('should report an unknown extension language with the code block line span', () => {
     const markdown = '---\ndescription: Test\n---\n\n~~~jtf-custom\nhello\n~~~\n';
 
     const { diagnostics } = extract(markdown, 'unknown.jtf.md');
 
-    expect(diagnostics).toEqual([
+    expect(diagnostics).toMatchDiagnostics([
       {
         source: 'unknown.jtf.md',
         origin: 'markdown-dsl',
@@ -201,7 +221,32 @@ describe('runPipeline block diagnostics', () => {
   });
 });
 
-describe('runPipeline extension errors and invariants', () => {
+describe('runPipeline extension composition and errors', () => {
+  it('should compose extensions sequentially so earlier outputs feed later extensions', () => {
+    const markdown = '---\ndescription: Initial\n---\n\n~~~jtf-alias\nUpdated\n~~~\n';
+    const aliasExtension: Extension = {
+      handledLanguages: ['alias'],
+      call(input) {
+        return [
+          {
+            type: 'block',
+            scope: [],
+            language: 'metadata',
+            contents: `description: ${input.contents.trim()}`,
+          },
+        ];
+      },
+    };
+
+    const { extracted, diagnostics } = runPipeline(markdown, 'compose.jtf.md', [
+      aliasExtension,
+      metadataExtension,
+    ]);
+
+    expect(diagnostics).toEqual([]);
+    expect(extracted.description).toBe('Updated');
+  });
+
   it('should catch and report unhandled errors thrown by an extension', () => {
     const markdown = '---\ndescription: Test\n---\n\n~~~jtf-boom\ncontent\n~~~\n';
     const explodingExtension: Extension = {
@@ -216,7 +261,7 @@ describe('runPipeline extension errors and invariants', () => {
       explodingExtension,
     ]);
 
-    expect(diagnostics).toEqual([
+    expect(diagnostics).toMatchDiagnostics([
       {
         source: 'boom.jtf.md',
         origin: 'markdown-dsl',
@@ -226,14 +271,24 @@ describe('runPipeline extension errors and invariants', () => {
       },
     ]);
   });
+});
 
-  it.prop([markdownArbitrary])('should never throw on arbitrary markdown input', markdown => {
-    const result = extract(markdown, 'fuzz.jtf.md');
+describe('runPipeline fuzz invariants', () => {
+  it.prop([markdownArbitrary])('should produce well-formed output on arbitrary markdown', md => {
+    const result = extract(md, 'fuzz.jtf.md');
 
-    expect(typeof result.extracted.description).toBe('string');
+    expect(result.extracted.description).toBeTypeOf('string');
+    expect(result.extracted.syntax).toBeTypeOf('object');
+    expect(result.extracted.relations).toBeTypeOf('object');
     for (const diagnostic of result.diagnostics) {
       expect(diagnostic.source).toBe('fuzz.jtf.md');
       expect(diagnostic.origin).toBe('markdown-dsl');
+      expect(diagnostic.message.length).toBeGreaterThan(0);
+      expect(Array.isArray(diagnostic.hints)).toBe(true);
+      const lastLoc = diagnostic.relatedLocations.at(-1)?.location;
+      expect.assert(lastLoc?.is === 'line-span', 'Expected trailing line-span location');
+      expect(lastLoc.start).toBeGreaterThanOrEqual(1);
+      expect(lastLoc.end).toBeGreaterThanOrEqual(lastLoc.start);
     }
   });
 });

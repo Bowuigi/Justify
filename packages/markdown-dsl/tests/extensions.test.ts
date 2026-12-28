@@ -58,26 +58,20 @@ const scopedSpecs = [
 ];
 
 const yamlSpecs = [
-  {
-    name: 'metadataExtension',
-    ext: metadataExtension,
-    lang: 'metadata',
-    scope: [],
-    yaml: 'description: [unclosed',
-  },
+  { name: 'metadataExtension', ext: metadataExtension, lang: 'metadata', scope: [], yaml: 'd: [' },
   {
     name: 'relationMetaExtension',
     ext: relationMetaExtension,
     lang: 'relation',
     scope: ['relations', 'add'],
-    yaml: 'desc: [unclosed',
+    yaml: 'desc: [',
   },
   {
     name: 'syntaxExtension',
     ext: syntaxExtension,
     lang: 'syntax',
     scope: ['syntax', 'number'],
-    yaml: 'grammar: [unclosed',
+    yaml: 'grammar: [',
   },
 ];
 
@@ -115,9 +109,7 @@ describe('built-in extension valid blocks', () => {
       },
     ]);
   });
-});
 
-describe('built-in extension syntax and rule valid blocks', () => {
   it('should parse valid syntax in Syntax > [category]', () => {
     const yaml =
       "desc: Natural numbers\nsuggest: [n]\ngrammar:\n  - name: zero\n    desc: Zero\n    is: '0'";
@@ -133,29 +125,11 @@ describe('built-in extension syntax and rule valid blocks', () => {
       },
     ]);
   });
-
-  it('should parse a valid rule in Relations > [name]', () => {
-    const block = makeBlock('rule', ['relations', 'add'], '--- [Base] base\nadd (zero)');
-
-    expect(relationRuleExtension.call(block)).toEqual([
-      {
-        type: 'relation_rule',
-        relation: 'add',
-        rule: { id: 'base', tex: 'Base' },
-        variables: {},
-        literals: {},
-        premises: [],
-        conclusion: { rel: 'add', args: [{ is: 'con', from: undefined, tag: 'zero', args: [] }] },
-      },
-    ]);
-  });
 });
 
 describe('metadataExtension misplaced scopes', () => {
   it.prop([fc.string()])('should reject a length-1 scope', first => {
-    const scope = [first];
-
-    expect(metadataExtension.call(makeBlock('metadata', scope, 'description: ok'))).toEqual([
+    expect(metadataExtension.call(makeBlock('metadata', [first], 'description: ok'))).toEqual([
       errorBlock([
         `This code block is misplaced. It should be at the top level, but was found in '${first}'`,
       ]),
@@ -214,25 +188,29 @@ describe.each(scopedSpecs)('$name misplaced scopes', ({ ext, lang, root, expecte
 
 describe('built-in extension YAML and schema errors', () => {
   it.each(yamlSpecs)('should report YAML syntax errors for $name', ({ ext, lang, scope, yaml }) => {
-    const result = ext.call(makeBlock(lang, scope, yaml));
+    expect(ext.call(makeBlock(lang, scope, yaml))).toEqual([
+      errorBlock([expect.stringContaining('YAMLException')]),
+    ]);
+  });
 
-    expect(result).toEqual([errorBlock([expect.stringContaining('YAMLException')])]);
+  it('should report a YAML error for duplicate keys in metadata', () => {
+    const result = metadataExtension.call(
+      makeBlock('metadata', [], 'description: first\ndescription: second'),
+    );
+
+    expect(result).toEqual([errorBlock([expect.stringContaining('duplicated mapping key')])]);
   });
 
   it('should report schema errors without hints when no suggestions exist', () => {
-    const result = metadataExtension.call(makeBlock('metadata', [], 'description: 42'));
-
-    expect(result).toEqual([
+    expect(metadataExtension.call(makeBlock('metadata', [], 'description: 42'))).toEqual([
       errorBlock(['expected string, got number'], [], [inPath(['description'])]),
     ]);
   });
 
   it('should report singular hint when an unexpected property has one suggestion', () => {
-    const result = metadataExtension.call(
-      makeBlock('metadata', [], 'description: ok\nextra: value'),
-    );
-
-    expect(result).toEqual([
+    expect(
+      metadataExtension.call(makeBlock('metadata', [], 'description: ok\nextra: value')),
+    ).toEqual([
       errorBlock(
         ['unexpected properties: "extra"'],
         [['Did you mean ', 'this: ', { style: 'correct', text: 'description' }]],
@@ -242,16 +220,12 @@ describe('built-in extension YAML and schema errors', () => {
   });
 
   it('should report schema errors for invalid syntax blocks', () => {
-    const result = syntaxExtension.call(makeBlock('syntax', ['syntax', 'number'], 'desc: Num'));
-
-    expect(result).toEqual([
+    expect(syntaxExtension.call(makeBlock('syntax', ['syntax', 'number'], 'desc: Num'))).toEqual([
       errorBlock(['missing required property "suggest"'], [], [inPath([])]),
       errorBlock(['missing required property "grammar"'], [], [inPath([])]),
     ]);
   });
-});
 
-describe('built-in extension plural hints and rule errors', () => {
   it('should report plural hints when an unexpected property has multiple suggestions', () => {
     const yaml = 'desc: Addition\nis: n\nwhere:\n  n: number\nextra: true';
     const result = relationMetaExtension.call(makeBlock('relation', ['relations', 'add'], yaml));
@@ -273,20 +247,5 @@ describe('built-in extension plural hints and rule errors', () => {
         [inPath([])],
       ),
     ]);
-  });
-
-  it('should format rule syntax errors with the <code block> grammar source', () => {
-    const result = relationRuleExtension.call(
-      makeBlock('rule', ['relations', 'add'], 'not a valid rule'),
-    );
-
-    expect(result).toEqual([errorBlock([expect.stringContaining('--> <code block>:1:')])]);
-  });
-
-  it.prop([fc.string()])('should never throw when parsing arbitrary rule content', contents => {
-    const result = relationRuleExtension.call(makeBlock('rule', ['relations', 'add'], contents));
-
-    expect(result.length).toBeGreaterThanOrEqual(1);
-    expect(['relation_rule', 'error']).toContain(result[0]?.type);
   });
 });

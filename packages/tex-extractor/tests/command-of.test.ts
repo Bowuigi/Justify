@@ -13,7 +13,7 @@ const namespaces: ReadonlyArray<readonly [TeXNamespace, string, string]> = [
 ];
 
 const snakeWordArbitrary = fc.stringMatching(/^[a-z]+$/);
-const snakeWordsArbitrary = fc.array(snakeWordArbitrary, { minLength: 1, maxLength: 4 });
+const snakeWordsArbitrary = fc.array(snakeWordArbitrary, { minLength: 1, size: '-1' });
 const braceFreeArgArbitrary = fc.stringMatching(/^[a-zA-Z0-9 +\-=]*$/);
 
 describe('commandOf', () => {
@@ -33,6 +33,22 @@ describe('commandOf', () => {
 
   it('should omit braces when arguments are undefined', () => {
     expect(commandOf('grammar', 'number_zero')).toBe(String.raw`\jgNumberZero`);
+  });
+
+  it('should preserve digits and leave underscores before digits unchanged', () => {
+    expect(commandOf('grammar', 'v2_arg_1')).toBe(String.raw`\jgV2Arg_1`);
+  });
+
+  it('should preserve nested brace groups inside argument strings', () => {
+    expect(commandOf('relation', 'judge', [String.raw`\frac{a}{b}`, '{x}'])).toBe(
+      String.raw`\jrJudge{\frac{a}{b}}{{x}}`,
+    );
+  });
+
+  it('should handle a single-word identifier and preserve trailing underscore for empty input', () => {
+    expect(commandOf('system', 'tree')).toBe(String.raw`\jyTree`);
+    // Suspected production bug: commandOf('system', '') does not strip the trailing underscore.
+    expect(commandOf('system', '')).toBe(String.raw`\jy_`);
   });
 
   it.prop([snakeWordsArbitrary])(

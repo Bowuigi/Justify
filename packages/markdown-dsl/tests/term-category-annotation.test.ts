@@ -98,10 +98,7 @@ describe('runPipeline prim_neq syntax category annotations', () => {
         { is: 'ref', to: 'e' },
       ],
     });
-    expect(extracted).toBeASystemReturningValidationErrors([
-      { code: 'VI-I' },
-      { code: 'ODS-S' },
-    ]);
+    expect(extracted).toBeASystemReturningValidationErrors([{ code: 'VI-I' }, { code: 'ODS-S' }]);
   });
 });
 

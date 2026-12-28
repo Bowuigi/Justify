@@ -90,9 +90,6 @@ describe('runPipeline prim_not_con tag annotations', () => {
       tag: 'true',
       args: [],
     });
-    expect(extracted).toBeASystemReturningValidationErrors([
-      { code: 'VI-I' },
-      { code: 'ODS-S' },
-    ]);
+    expect(extracted).toBeASystemReturningValidationErrors([{ code: 'VI-I' }, { code: 'ODS-S' }]);
   });
 });

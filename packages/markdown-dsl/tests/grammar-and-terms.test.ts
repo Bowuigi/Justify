@@ -1,7 +1,10 @@
 import { fc, it } from '@fast-check/vitest';
+import type { Diagnostic, System } from '@justify/core';
 import { describe, expect } from 'vitest';
 
 import { extract } from './helpers.ts';
+
+type GrammarEntry = System['syntax'][string]['grammar'][number];
 
 function argNames(count: number): Array<string> {
   return Array.from({ length: count }, (_, index) => `a${index}`);
@@ -24,12 +27,14 @@ function expectedArgs(
   }));
 }
 
-function extractGrammarEntry(is: string, where?: string): unknown {
+function extractGrammarEntry(
+  is: string,
+  where?: string,
+): { entry: GrammarEntry | undefined; diagnostics: Array<Diagnostic> } {
   const whereBlock = where === undefined ? '' : `\n    where:\n${where}`;
   const markdown = `---\ndescription: Grammar test\n---\n\n# Syntax\n\n## Item\n\n~~~jtf-syntax\ndesc: Item\nsuggest: [x]\ngrammar:\n  - name: op\n    desc: Op\n    is: '${is}'${whereBlock}\n~~~\n`;
   const { extracted, diagnostics } = extract(markdown);
-  expect(diagnostics).toEqual([]);
-  return extracted.syntax.item?.grammar[0];
+  return { entry: extracted.syntax.item?.grammar[0], diagnostics };
 }
 
 function ruleSystem(syntaxSection: string, heading: string, relBody: string, rule: string): string {
@@ -38,10 +43,6 @@ function ruleSystem(syntaxSection: string, heading: string, relBody: string, rul
 
 const opArb = fc.constantFrom('+', '-', '*', '!', '(', ')');
 const opsArb = fc.array(opArb, { minLength: 1, size: '-1' });
-const globalNumRuns = fc.readConfigureGlobal().numRuns;
-const grammarPropParams = {
-  numRuns: globalNumRuns === undefined ? 15 : Math.round((15 * globalNumRuns) / 100),
-};
 
 const NESTED_INFERENCE_SYSTEM = String.raw`---
 description: Nested inference
@@ -127,22 +128,21 @@ const SHORT_CONCLUSION_SYSTEM = ruleSystem(
 );
 
 describe('runPipeline none and infix fixity inference', () => {
-  it.prop([opsArb], grammarPropParams)(
-    'should infer none fixity when there are no arguments',
-    ops => {
-      const entry = extractGrammarEntry(ops.join(' '));
+  it.prop([opsArb])('should infer none fixity when there are no arguments', ops => {
+    const { entry, diagnostics } = extractGrammarEntry(ops.join(' '));
 
-      expect(entry).toMatchObject({ fixity: 'none', tex_parts: ops, arguments: [] });
-    },
-  );
+    expect(diagnostics).toEqual([]);
+    expect(entry).toMatchObject({ fixity: 'none', tex_parts: ops, arguments: [] });
+  });
 
   it.each([1, 2, 3, 4])(
     'should infer none fixity when there are %i arguments and no tex parts',
     count => {
       const ids = argNames(count);
 
-      const entry = extractGrammarEntry(ids.join(' '), whereLines(ids));
+      const { entry, diagnostics } = extractGrammarEntry(ids.join(' '), whereLines(ids));
 
+      expect(diagnostics).toEqual([]);
       expect(entry).toMatchObject({
         fixity: 'none',
         tex_parts: [],
@@ -151,71 +151,66 @@ describe('runPipeline none and infix fixity inference', () => {
     },
   );
 
-  it.prop([opsArb], grammarPropParams)(
-    'should infer infix fixity when arguments exceed tex parts by one',
-    ops => {
-      const ids = argNames(ops.length + 1);
-      const is = ids
-        .flatMap((id, index) => (index < ops.length ? [id, ops[index]!] : [id]))
-        .join(' ');
+  it.prop([opsArb])('should infer infix fixity when arguments exceed tex parts by one', ops => {
+    const ids = argNames(ops.length + 1);
+    const is = ids
+      .flatMap((id, index) => (index < ops.length ? [id, ops[index]!] : [id]))
+      .join(' ');
 
-      const entry = extractGrammarEntry(is, whereLines(ids, true));
+    const { entry, diagnostics } = extractGrammarEntry(is, whereLines(ids, true));
 
-      expect(entry).toMatchObject({
-        fixity: 'infix',
-        tex_parts: ops,
-        arguments: expectedArgs(ids, true),
-      });
-    },
-  );
+    expect(diagnostics).toEqual([]);
+    expect(entry).toMatchObject({
+      fixity: 'infix',
+      tex_parts: ops,
+      arguments: expectedArgs(ids, true),
+    });
+  });
 });
 
 describe('runPipeline prefix, postfix, and unbalanced fixity inference', () => {
-  it.prop([opsArb], grammarPropParams)(
-    'should infer prefix fixity when tex parts precede equal arguments',
-    ops => {
-      const ids = argNames(ops.length);
+  it.prop([opsArb])('should infer prefix fixity when tex parts precede equal arguments', ops => {
+    const ids = argNames(ops.length);
 
-      const entry = extractGrammarEntry([...ops, ...ids].join(' '), whereLines(ids));
+    const { entry, diagnostics } = extractGrammarEntry([...ops, ...ids].join(' '), whereLines(ids));
 
-      expect(entry).toMatchObject({
-        fixity: 'prefix',
-        tex_parts: ops,
-        arguments: expectedArgs(ids),
-      });
-    },
-  );
+    expect(diagnostics).toEqual([]);
+    expect(entry).toMatchObject({
+      fixity: 'prefix',
+      tex_parts: ops,
+      arguments: expectedArgs(ids),
+    });
+  });
 
-  it.prop([opsArb], grammarPropParams)(
-    'should infer postfix fixity when arguments precede equal tex parts',
-    ops => {
-      const ids = argNames(ops.length);
+  it.prop([opsArb])('should infer postfix fixity when arguments precede equal tex parts', ops => {
+    const ids = argNames(ops.length);
 
-      const entry = extractGrammarEntry([...ids, ...ops].join(' '), whereLines(ids));
+    const { entry, diagnostics } = extractGrammarEntry([...ids, ...ops].join(' '), whereLines(ids));
 
-      expect(entry).toMatchObject({
-        fixity: 'postfix',
-        tex_parts: ops,
-        arguments: expectedArgs(ids),
-      });
-    },
-  );
+    expect(diagnostics).toEqual([]);
+    expect(entry).toMatchObject({
+      fixity: 'postfix',
+      tex_parts: ops,
+      arguments: expectedArgs(ids),
+    });
+  });
 
-  it.prop([opsArb], grammarPropParams)(
-    'should infer none fixity when tex parts exceed arguments',
-    ops => {
-      const ids = argNames(ops.length);
-      const texParts = [...ops, ')'];
+  it.prop([opsArb])('should infer none fixity when tex parts exceed arguments', ops => {
+    const ids = argNames(ops.length);
+    const texParts = [...ops, ')'];
 
-      const entry = extractGrammarEntry([...texParts, ...ids].join(' '), whereLines(ids));
+    const { entry, diagnostics } = extractGrammarEntry(
+      [...texParts, ...ids].join(' '),
+      whereLines(ids),
+    );
 
-      expect(entry).toMatchObject({
-        fixity: 'none',
-        tex_parts: texParts,
-        arguments: expectedArgs(ids),
-      });
-    },
-  );
+    expect(diagnostics).toEqual([]);
+    expect(entry).toMatchObject({
+      fixity: 'none',
+      tex_parts: texParts,
+      arguments: expectedArgs(ids),
+    });
+  });
 });
 
 describe('runPipeline grammar part classification', () => {
@@ -243,7 +238,27 @@ describe('runPipeline grammar part classification', () => {
       { fixity: 'none', tex_parts: ['unit'], arguments: [] },
     ],
   ])('should treat %s as tex parts', (_label, is, where, expected) => {
-    expect(extractGrammarEntry(is, where)).toMatchObject(expected);
+    const { entry, diagnostics } = extractGrammarEntry(is, where);
+
+    expect(diagnostics).toEqual([]);
+    expect(entry).toMatchObject(expected);
+  });
+
+  it('should map where aliases declared with "as" to argument tex names', () => {
+    const { entry, diagnostics } = extractGrammarEntry(
+      'lhs + rhs',
+      `${String.raw`      lhs: item as \alpha`}\n${String.raw`      rhs: item as \beta`}`,
+    );
+
+    expect(diagnostics).toEqual([]);
+    expect(entry).toMatchObject({
+      fixity: 'infix',
+      tex_parts: ['+'],
+      arguments: [
+        { id: 'lhs', tex: String.raw`\alpha`, from: 'item' },
+        { id: 'rhs', tex: String.raw`\beta`, from: 'item' },
+      ],
+    });
   });
 });
 

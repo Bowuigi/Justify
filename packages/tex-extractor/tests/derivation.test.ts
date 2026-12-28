@@ -1,5 +1,6 @@
 import { fc, it } from '@fast-check/vitest';
-import type { Derivation, DerivationTerm, System } from '@justify/core';
+import type { Derivation, DerivationTerm } from '@justify/core';
+import { drvCon, drvLit, drvVar, makeRelation, makeRule } from '@justify/test-utils/builders.ts';
 import { describe, expect } from 'vitest';
 
 import {
@@ -8,88 +9,60 @@ import {
   extractDerivationTermTeX,
   type TeXScope,
 } from '../lib.ts';
-import { gSucc, jyTree, leafDerivation, rJudge, succCon } from './helpers.ts';
+import {
+  createNumberSystem,
+  defaultQueryScope,
+  gSucc,
+  gZero,
+  jyTree,
+  succCon,
+  zeroCon,
+} from './helpers.ts';
 
-const system: System = {
-  description: 'Test System',
-  syntax: {
-    number: {
-      description: 'Natural number',
-      suggestions: [],
-      grammar: [
-        { id: 'zero', description: 'Zero', tex_parts: ['0'], fixity: 'none', arguments: [] },
-        {
-          id: 'succ',
-          description: 'Successor',
-          tex_parts: ['S'],
-          fixity: 'prefix',
-          arguments: [{ from: 'number', id: 'n', tex: 'n' }],
-        },
-      ],
-    },
-  },
-  relations: {
-    judge: {
-      description: 'Judgement',
-      tex_parts: ['J'],
-      fixity: 'none',
-      arguments: [{ from: 'number', id: 'x', tex: 'x' }],
-      rules: [
-        {
-          rule: { id: 'base', tex: 'Base' },
-          variables: {},
-          literals: {},
-          patterns: { x: { is: 'con', from: 'number', tag: 'zero', args: [] } },
-          premises: [],
-        },
-        {
-          rule: { id: 'step', tex: 'Step' },
-          variables: { n: String.raw`\nu`, p: String.raw`\rho` },
-          literals: {},
-          patterns: { x: { is: 'con', from: 'number', tag: 'succ', args: [] } },
-          premises: [
-            { relation: 'judge', args: [] },
-            { relation: 'judge', args: [] },
-          ],
-        },
-      ],
-    },
-  },
-};
+function rJudge(arg: string): string {
+  return commandOf('relation', 'judge', [arg]);
+}
 
-const queryScope: TeXScope = {
-  variables: { p: String.raw`\pi`, q: String.raw`\theta` },
-  literals: {},
-};
+function leafDerivation(arg: DerivationTerm, rule = 'base'): Derivation {
+  return { relation: 'judge', rule, args: [arg], premises: [] };
+}
+
+const system = createNumberSystem({
+  judge: makeRelation({
+    description: 'Judgement',
+    tex_parts: ['J'],
+    fixity: 'none',
+    arguments: [{ from: 'number', id: 'x', tex: 'x' }],
+    rules: [
+      makeRule({
+        rule: { id: 'base', tex: 'Base' },
+        patterns: { x: { is: 'con', from: 'number', tag: 'zero', args: [] } },
+      }),
+      makeRule({
+        rule: { id: 'step', tex: 'Step' },
+        variables: { n: String.raw`\nu`, p: String.raw`\rho` },
+        literals: { zero: String.raw`\mathbf{0}` },
+        patterns: { x: { is: 'con', from: 'number', tag: 'succ', args: [] } },
+        premises: [
+          { relation: 'judge', args: [] },
+          { relation: 'judge', args: [] },
+        ],
+      }),
+    ],
+  }),
+});
+
 const emptyScope: TeXScope = { variables: {}, literals: {} };
-const literalScope: TeXScope = { variables: {}, literals: { zero: '0' } };
+const literalScope: TeXScope = { variables: {}, literals: { zero: '0', one: '1' } };
 const ruleScope: TeXScope = { variables: { n: String.raw`\nu` }, literals: {} };
 
-const zeroCon: DerivationTerm = { is: 'con', from: 'number', tag: 'zero', args: [] };
-const gZero = commandOf('grammar', 'number_zero', []);
-
 const termCases: ReadonlyArray<readonly [string, DerivationTerm, TeXScope, string]> = [
-  ['a constructor with its grammar command', succCon(zeroCon), queryScope, gSucc(gZero)],
-  [
-    'a mapped root variable with counter',
-    { is: 'var', id: 'p', counter: 5 },
-    queryScope,
-    String.raw`\pi^{5}`,
-  ],
-  [
-    'a mapped rule variable with counter',
-    { is: 'var', id: 'n', counter: 3 },
-    ruleScope,
-    String.raw`\nu^{3}`,
-  ],
-  [
-    'an unmapped variable with fallback id',
-    { is: 'var', id: 'y', counter: 2 },
-    emptyScope,
-    String.raw`y^{2}`,
-  ],
-  ['a mapped literal with its scope value', { is: 'lit', id: 'zero' }, literalScope, '0'],
-  ['an unmapped literal with fallback id', { is: 'lit', id: 'one' }, emptyScope, 'one'],
+  ['a constructor with its grammar command', succCon(zeroCon), defaultQueryScope, gSucc(gZero)],
+  ['a mapped root variable with counter', drvVar('p', 5), defaultQueryScope, String.raw`\pi^{5}`],
+  ['a mapped rule variable with counter', drvVar('n', 3), ruleScope, String.raw`\nu^{3}`],
+  ['an unmapped variable with fallback id', drvVar('y', 2), emptyScope, String.raw`y^{2}`],
+  ['a mapped literal with its scope value', drvLit('zero'), literalScope, '0'],
+  ['an unmapped literal with fallback id', drvLit('one'), emptyScope, 'one'],
 ];
 
 describe('extractDerivationTermTeX', () => {
@@ -104,7 +77,7 @@ describe('extractDerivationTeX structure', () => {
   it('should use an empty premise argument and the rule tex for a leaf node', () => {
     const derivation = leafDerivation(zeroCon);
 
-    const output = extractDerivationTeX(system, derivation, queryScope);
+    const output = extractDerivationTeX(system, derivation, defaultQueryScope);
 
     expect(output).toBe(jyTree('Base', '', rJudge(gZero)));
   });
@@ -118,16 +91,14 @@ describe('extractDerivationTeX structure', () => {
       premises: [premise, premise],
     };
 
-    const output = extractDerivationTeX(system, derivation, queryScope);
+    const output = extractDerivationTeX(system, derivation, defaultQueryScope);
 
     const premiseTeX = jyTree('Base', '', rJudge(gZero));
     expect(output).toBe(
       jyTree('Step', `${premiseTeX}${String.raw` \qquad `}${premiseTeX}`, rJudge(gZero)),
     );
   });
-});
 
-describe('extractDerivationTeX nesting and conclusions', () => {
   it('should place nested premise trees inside their parent premise argument', () => {
     const inner = leafDerivation(zeroCon);
     const middle: Derivation = {
@@ -143,7 +114,7 @@ describe('extractDerivationTeX nesting and conclusions', () => {
       premises: [middle],
     };
 
-    const output = extractDerivationTeX(system, derivation, queryScope);
+    const output = extractDerivationTeX(system, derivation, defaultQueryScope);
 
     const middleTeX = jyTree('Step', jyTree('Base', '', rJudge(gZero)), rJudge(gZero));
     expect(output).toBe(jyTree('Step', middleTeX, rJudge(gZero)));
@@ -152,7 +123,7 @@ describe('extractDerivationTeX nesting and conclusions', () => {
   it('should render a conclusion using the relation command for its relation', () => {
     const derivation = leafDerivation(succCon(zeroCon));
 
-    const output = extractDerivationTeX(system, derivation, queryScope);
+    const output = extractDerivationTeX(system, derivation, defaultQueryScope);
 
     expect(output).toBe(jyTree('Base', '', rJudge(gSucc(gZero))));
   });
@@ -165,14 +136,11 @@ describe('extractDerivationTeX built-in relations', () => {
       const derivation: Derivation = {
         relation: 'prim_neq',
         rule: 'prim',
-        args: [
-          { is: 'var', id: 'p', counter: 2 },
-          { is: 'var', id: 'q', counter: 1 },
-        ],
+        args: [drvVar('p', 2), drvVar('q', 1)],
         premises: [],
       };
 
-      const output = extractDerivationTeX(system, derivation, queryScope);
+      const output = extractDerivationTeX(system, derivation, defaultQueryScope);
 
       const conclusion = commandOf('relation', 'prim_neq', [
         String.raw`\pi^{2}`,
@@ -192,12 +160,52 @@ describe('extractDerivationTeX built-in relations', () => {
         premises: [],
       };
 
-      const output = extractDerivationTeX(system, derivation, queryScope);
+      const output = extractDerivationTeX(system, derivation, defaultQueryScope);
 
       const conclusion = commandOf('relation', 'prim_not_con', [gZero, gSucc(gZero)]);
       expect(output).toBe(jyTree(String.raw`$\!\not\equiv\!$`, '', conclusion));
     },
   );
+});
+
+describe('extractDerivationTeX unknown fallbacks', () => {
+  it('should fall back to the rule id and preserve root scope for an unknown relation', () => {
+    const derivation: Derivation = {
+      relation: 'missing_rel',
+      rule: 'custom_rule',
+      args: [drvVar('p', 1)],
+      premises: [leafDerivation(drvVar('p', 2))],
+    };
+
+    const output = extractDerivationTeX(system, derivation, defaultQueryScope);
+
+    expect(output).toBe(
+      jyTree(
+        'custom_rule',
+        jyTree('Base', '', rJudge(String.raw`\pi^{2}`)),
+        commandOf('relation', 'missing_rel', [String.raw`\pi^{1}`]),
+      ),
+    );
+  });
+
+  it('should fall back to the rule id and preserve root scope for an unknown rule', () => {
+    const derivation: Derivation = {
+      relation: 'judge',
+      rule: 'missing_rule',
+      args: [drvVar('p', 0)],
+      premises: [leafDerivation(drvVar('p', 1))],
+    };
+
+    const output = extractDerivationTeX(system, derivation, defaultQueryScope);
+
+    expect(output).toBe(
+      jyTree(
+        'missing_rule',
+        jyTree('Base', '', rJudge(String.raw`\pi^{1}`)),
+        rJudge(String.raw`\pi^{0}`),
+      ),
+    );
+  });
 });
 
 describe('extractDerivationTeX scopes and literals', () => {
@@ -211,11 +219,11 @@ describe('extractDerivationTeX scopes and literals', () => {
       const derivation: Derivation = {
         relation: 'judge',
         rule: 'step',
-        args: [{ is: 'var', id: 'p', counter: rootCounter }],
-        premises: [leafDerivation({ is: 'var', id, counter: premiseCounter })],
+        args: [drvVar('p', rootCounter)],
+        premises: [leafDerivation(drvVar(id, premiseCounter))],
       };
 
-      const output = extractDerivationTeX(system, derivation, queryScope);
+      const output = extractDerivationTeX(system, derivation, defaultQueryScope);
 
       expect(output).toBe(
         jyTree(
@@ -227,8 +235,24 @@ describe('extractDerivationTeX scopes and literals', () => {
     },
   );
 
-  it('should keep the query literal mapping in nested premise derivations', () => {
-    const premise = leafDerivation({ is: 'lit', id: 'zero' });
+  it('should override root literal mappings with rule literals for nested premises', () => {
+    const premise = leafDerivation(drvLit('zero'));
+    const derivation: Derivation = {
+      relation: 'judge',
+      rule: 'step',
+      args: [drvLit('zero')],
+      premises: [premise],
+    };
+
+    const output = extractDerivationTeX(system, derivation, literalScope);
+
+    expect(output).toBe(
+      jyTree('Step', jyTree('Base', '', rJudge(String.raw`\mathbf{0}`)), rJudge('0')),
+    );
+  });
+
+  it('should keep un-overridden query literal mappings in nested premise derivations', () => {
+    const premise = leafDerivation(drvLit('one'));
     const derivation: Derivation = {
       relation: 'judge',
       rule: 'step',
@@ -238,6 +262,14 @@ describe('extractDerivationTeX scopes and literals', () => {
 
     const output = extractDerivationTeX(system, derivation, literalScope);
 
-    expect(output).toBe(jyTree('Step', jyTree('Base', '', rJudge('0')), rJudge(gZero)));
+    expect(output).toBe(jyTree('Step', jyTree('Base', '', rJudge('1')), rJudge(gZero)));
+  });
+
+  it('should handle a constructor with nested arguments in conclusion', () => {
+    const nested = drvCon('succ', [succCon(zeroCon)], 'number');
+
+    const output = extractDerivationTeX(system, leafDerivation(nested), defaultQueryScope);
+
+    expect(output).toBe(jyTree('Base', '', rJudge(gSucc(gSucc(gZero)))));
   });
 });

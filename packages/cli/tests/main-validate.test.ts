@@ -104,7 +104,7 @@ describe('CLI validate system', () => {
 
     const run = await runCli(['validate', 'system', missing]);
 
-    expect(run).toFailWithStderr(`${enoentMessage(missing)}\n`);
+    expect(run).toFailWithExactStderr(`${enoentMessage(missing)}\n`);
   });
 
   it('should fail with diagnostics for invalid JSON content', async ({ tempDir }) => {
@@ -159,7 +159,7 @@ describe.each(twoFileCommands)('CLI validate $format inputs', ({ format, usage, 
 
     const run = await runCli(['validate', format, missing, target]);
 
-    expect(run).toFailWithStderr(`${enoentMessage(missing)}\n`);
+    expect(run).toFailWithExactStderr(`${enoentMessage(missing)}\n`);
   });
 
   it('should fail when the target file cannot be read', async ({ tempDir }) => {
@@ -167,7 +167,7 @@ describe.each(twoFileCommands)('CLI validate $format inputs', ({ format, usage, 
 
     const run = await runCli(['validate', format, natSystem, missing]);
 
-    expect(run).toFailWithStderr(`${enoentMessage(missing)}\n`);
+    expect(run).toFailWithExactStderr(`${enoentMessage(missing)}\n`);
   });
 
   it('should fail and report both files when neither can be read', async ({ tempDir }) => {
@@ -176,8 +176,9 @@ describe.each(twoFileCommands)('CLI validate $format inputs', ({ format, usage, 
 
     const run = await runCli(['validate', format, missingSys, missingTarget]);
 
-    expect(run).toFailWithStderr(enoentMessage(missingSys));
-    expect(run.stderr).toContain(enoentMessage(missingTarget));
+    expect(run).toFailWithExactStderr(
+      `${enoentMessage(missingSys)}\n${enoentMessage(missingTarget)}\n`,
+    );
   });
 });
 

@@ -11,6 +11,7 @@ import { describe, expect } from 'vitest';
 import {
   baseMarkdown,
   cliIt as it,
+  enoentMessage,
   natQueryEqual,
   natSystem,
   repoRoot,
@@ -85,9 +86,10 @@ describe('CLI binary end-to-end', () => {
   });
 
   it('should keep stdout empty and write diagnostics to stderr on failure', async ({ tempDir }) => {
-    const result = await execCli(['validate', 'system', tempDir.path('nonexistent.json')]);
+    const missing = tempDir.path('nonexistent.json');
+    const result = await execCli(['validate', 'system', missing]);
 
-    expect(result).toFailWithStderr('ENOENT');
+    expect(result).toFailWithExactStderr(`${enoentMessage(missing)}\n`);
   });
 
   it('should report semantic diagnostics for validate system failure', async ({ tempDir }) => {

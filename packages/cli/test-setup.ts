@@ -11,6 +11,7 @@ declare module 'vitest' {
   interface Matchers<R, T> {
     toSucceedWithStdout: (expected?: string | RegExp) => R;
     toFailWithStderr: (expected?: string | RegExp) => R;
+    toFailWithExactStderr: (expected: string) => R;
     toFailWithUsageError: (expected: string) => R;
   }
 }
@@ -63,6 +64,28 @@ expect.extend({
           return `Expected CLI run not to fail with stderr matching ${utils.printExpected(expected)}, but received ${utils.printReceived(received)}.`;
         }
         return `Expected CLI run to fail (exitCode 1, empty stdout) with stderr matching ${utils.printExpected(expected)}, but received:\n${utils.printReceived(received)}`;
+      },
+    };
+  },
+
+  toFailWithExactStderr(received: CliResultLike, expected: string) {
+    const { isNot, utils } = this;
+    const pass = received.exitCode === 1 && received.stdout === '' && received.stderr === expected;
+
+    return {
+      pass,
+      message: () => {
+        if (isNot) {
+          return `Expected CLI run not to fail with exact stderr ${utils.printExpected(expected)}, but received ${utils.printReceived(received)}.`;
+        }
+        return `Expected CLI run to fail with exact stderr:\n${utils.printDiffOrStringify(
+          received,
+          {
+            exitCode: 1,
+            stdout: '',
+            stderr: expected,
+          },
+        )}`;
       },
     };
   },

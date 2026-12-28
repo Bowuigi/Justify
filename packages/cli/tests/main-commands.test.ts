@@ -88,7 +88,7 @@ describe('CLI infer argument and read errors', () => {
 
     const run = await runCli(['infer', missing, natQueryEqual]);
 
-    expect(run).toFailWithStderr(`${enoentMessage(missing)}\n`);
+    expect(run).toFailWithExactStderr(`${enoentMessage(missing)}\n`);
   });
 
   it('should fail when the query file cannot be read', async ({ tempDir }) => {
@@ -96,7 +96,7 @@ describe('CLI infer argument and read errors', () => {
 
     const run = await runCli(['infer', natSystem, missing]);
 
-    expect(run).toFailWithStderr(`${enoentMessage(missing)}\n`);
+    expect(run).toFailWithExactStderr(`${enoentMessage(missing)}\n`);
   });
 
   it('should fail and report both files when neither can be read', async ({ tempDir }) => {
@@ -105,8 +105,9 @@ describe('CLI infer argument and read errors', () => {
 
     const run = await runCli(['infer', missingSys, missingQuery]);
 
-    expect(run).toFailWithStderr(enoentMessage(missingSys));
-    expect(run.stderr).toContain(enoentMessage(missingQuery));
+    expect(run).toFailWithExactStderr(
+      `${enoentMessage(missingSys)}\n${enoentMessage(missingQuery)}\n`,
+    );
   });
 });
 
@@ -185,7 +186,7 @@ describe('CLI single-file command errors', () => {
 
       const run = await runCli([cmd, missing]);
 
-      expect(run).toFailWithStderr(`${enoentMessage(missing)}\n`);
+      expect(run).toFailWithExactStderr(`${enoentMessage(missing)}\n`);
     },
   );
 });

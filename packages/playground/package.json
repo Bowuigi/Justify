@@ -27,6 +27,7 @@
     "@playwright/test": "^1.66.1",
     "@preact/preset-vite": "^2.10.6",
     "@tailwindcss/vite": "^4.3.3",
+    "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/preact": "^3.2.6",
     "@types/prismjs": "^1.26.6",
     "daisyui": "^5.7.42",

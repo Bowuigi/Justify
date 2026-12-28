@@ -1,7 +1,7 @@
 import { fc, it as fcIt } from '@fast-check/vitest';
 import { useModel } from '@preact/signals';
 import { renderHook } from '@testing-library/preact';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import baseSystem from '../base-system.jtf.md?raw';
 import {
@@ -12,10 +12,7 @@ import {
   writeStoredBuffer,
 } from '../hooks/use-editor-persistence.ts';
 import { type LiveSystemModel, LiveSystemModelClass } from '../models/live-system.ts';
-
-function changeDescription(source: string, description: string): string {
-  return source.replace(/^description: .*$/m, `description: ${description}`);
-}
+import { changeDescription, whitespaceArb } from './helpers.ts';
 
 function createPersisted(initialBuffer: string | null): LiveSystemModel {
   const { result } = renderHook(() => {
@@ -26,14 +23,6 @@ function createPersisted(initialBuffer: string | null): LiveSystemModel {
 
   return result.current;
 }
-
-beforeEach(() => {
-  localStorage.clear();
-});
-
-afterEach(() => {
-  vi.restoreAllMocks();
-});
 
 describe('editor buffer reading and writing', () => {
   it('should return null for a missing buffer', () => {
@@ -75,14 +64,11 @@ describe('editor buffer properties', () => {
     },
   );
 
-  fcIt.prop([fc.string({ unit: fc.constantFrom(' ', '\t', '\n', '\r') })])(
-    'should treat any whitespace-only stored buffer as absent',
-    whitespace => {
-      localStorage.setItem(BUFFER_KEY, whitespace);
+  fcIt.prop([whitespaceArb])('should treat any whitespace-only stored buffer as absent', ws => {
+    localStorage.setItem(BUFFER_KEY, ws);
 
-      expect(readStoredBuffer()).toEqual({ buffer: null, error: false });
-    },
-  );
+    expect(readStoredBuffer()).toEqual({ buffer: null, error: false });
+  });
 });
 
 describe('resolveEditorStartup', () => {
@@ -113,6 +99,8 @@ describe('resolveEditorStartup', () => {
     expect(startup.initialBuffer).toBeNull();
   });
 
+  // Suspected bug: `index.tsx` ignores `startup.storageError`, and
+  // `useEditorPersistence` ignores the boolean returned by `writeStoredBuffer`.
   it('should report a storage read error', () => {
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
       throw new Error('storage blocked');
@@ -126,7 +114,7 @@ describe('resolveEditorStartup', () => {
 });
 
 describe('useEditorPersistence', () => {
-  it.each([
+  it.for([
     { label: 'valid', description: 'Changed' },
     { label: 'invalid', description: '[' },
   ])('should save a $label buffer after the validation tick', ({ description }) => {

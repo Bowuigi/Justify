@@ -1,12 +1,15 @@
-import { fc, it as fcIt } from '@fast-check/vitest';
+import { it as fcIt } from '@fast-check/vitest';
 import type * as MarkdownDsl from '@justify/markdown-dsl';
+import { loadSystemJson } from '@justify/test-utils/examples.ts';
 import { extractTeX } from '@justify/tex-extractor';
 import type * as Validator from '@justify/validator';
+import { useModel } from '@preact/signals';
+import { renderHook } from '@testing-library/preact';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import baseSystem from '../base-system.jtf.md?raw';
-import { processSystemSource } from '../models/live-system.ts';
-import { createLiveSystem } from './helpers.ts';
+import { LiveSystemModelClass, processSystemSource } from '../models/live-system.ts';
+import { changeDescription, createLiveSystem, whitespaceArb } from './helpers.ts';
 
 const boundaries = vi.hoisted(() => ({ throwPipeline: false, throwValidator: false }));
 
@@ -32,10 +35,6 @@ vi.mock('@justify/validator', async importOriginal => {
   };
 });
 
-function changeDescription(source: string, description: string): string {
-  return source.replace(/^description: .*$/m, `description: ${description}`);
-}
-
 function resetModelEnv(): void {
   vi.useFakeTimers();
   boundaries.throwPipeline = false;
@@ -45,13 +44,29 @@ function resetModelEnv(): void {
 beforeEach(resetModelEnv);
 
 describe('processSystemSource', () => {
-  fcIt.prop([fc.string({ unit: fc.constantFrom(' ', '\t', '\n', '\r') })])(
+  it('should return valid with the parsed base system matching the golden JSON', () => {
+    const result = processSystemSource(baseSystem);
+
+    expect.assert(result.status === 'valid');
+    expect(result.system).toEqual(loadSystemJson('base-system'));
+  });
+
+  it('should return validator diagnostics for a semantically invalid system', () => {
+    const broken = baseSystem.replace('add x y z', 'missing x y z');
+
+    const result = processSystemSource(broken);
+
+    expect.assert(result.status === 'invalid');
+    expect(result.diagnostics.length).toBeGreaterThan(0);
+    expect(result.diagnostics.every(diagnostic => diagnostic.origin === 'validator')).toBe(true);
+  });
+
+  fcIt.prop([whitespaceArb])(
     'should reject any whitespace-only source with markdown-dsl diagnostics',
     whitespace => {
       const result = processSystemSource(whitespace);
 
-      expect(result.status).toBe('invalid');
-      if (result.status !== 'invalid') return;
+      expect.assert(result.status === 'invalid');
       expect(result.diagnostics.length).toBeGreaterThan(0);
       expect(result.diagnostics.every(diagnostic => diagnostic.origin === 'markdown-dsl')).toBe(
         true,
@@ -137,6 +152,22 @@ describe('LiveSystemModelClass debounce and staleness', () => {
     vi.advanceTimersByTime(1);
     expect(live.outOfDate.value).toBe(false);
   });
+
+  it('should cancel a pending validation timer when the model is disposed', () => {
+    const { result, unmount } = renderHook(() =>
+      useModel(() => new LiveSystemModelClass(baseSystem)),
+    );
+    const live = result.current;
+
+    live.editorBuffer.value = changeDescription(baseSystem, '[');
+    expect(vi.getTimerCount()).toBe(1);
+
+    unmount();
+
+    expect(vi.getTimerCount()).toBe(0);
+    vi.advanceTimersByTime(300);
+    expect(live.state.peek()).toEqual({ is: 'valid' });
+  });
 });
 
 describe('LiveSystemModelClass diagnostics and preamble', () => {
@@ -147,8 +178,7 @@ describe('LiveSystemModelClass diagnostics and preamble', () => {
     vi.advanceTimersByTime(300);
 
     const state = live.state.value;
-    expect(state.is).toBe('invalid');
-    if (state.is !== 'invalid') return;
+    expect.assert(state.is === 'invalid');
     expect(state.diagnostics[0]!.source).toBe('<editor>');
     expect(state.diagnostics.every(diagnostic => diagnostic.origin === 'markdown-dsl')).toBe(true);
   });
@@ -160,8 +190,7 @@ describe('LiveSystemModelClass diagnostics and preamble', () => {
     vi.advanceTimersByTime(300);
 
     const state = live.state.value;
-    expect(state.is).toBe('invalid');
-    if (state.is !== 'invalid') return;
+    expect.assert(state.is === 'invalid');
     expect(state.diagnostics[0]!.source).toBe('<editor>');
     expect(state.diagnostics.every(diagnostic => diagnostic.origin === 'validator')).toBe(true);
   });
@@ -197,7 +226,7 @@ describe('LiveSystemModelClass preamble and error boundaries', () => {
 });
 
 describe('LiveSystemModelClass error boundaries', () => {
-  it.each([
+  it.for([
     {
       flag: 'throwPipeline',
       origin: 'markdown-dsl',

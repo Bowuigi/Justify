@@ -99,12 +99,19 @@ test('edit, validate error, fix, preview, query, and persist', async ({ page }) 
 test('theme picker switches theme and persists across reload', async ({ page }) => {
   await page.goto('/');
 
+  const nav = page.locator('nav');
+  const initialBackground = await nav.evaluate(el => getComputedStyle(el).backgroundColor);
+
   await page.getByRole('button', { name: 'Theme' }).click();
   await page.getByRole('radio', { name: 'Dracula' }).check();
   await expect(page.getByRole('radio', { name: 'Dracula' })).toBeChecked();
 
+  const draculaBackground = await nav.evaluate(el => getComputedStyle(el).backgroundColor);
+  expect(draculaBackground).not.toBe(initialBackground);
+
   await page.reload();
 
+  await expect(nav).toHaveCSS('background-color', draculaBackground);
   await page.getByRole('button', { name: 'Theme' }).click();
   await expect(page.getByRole('radio', { name: 'Dracula' })).toBeChecked();
 });

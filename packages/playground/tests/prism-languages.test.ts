@@ -16,10 +16,8 @@ function tokensOf(code: string): Array<Prism.Token | string> {
   return Prism.tokenize(code, Prism.languages['jtf-rule']!);
 }
 
-function insideOf(token: Prism.Token | string): Array<Prism.Token | string> {
-  if (typeof token === 'string' || !Array.isArray(token.content)) {
-    throw new TypeError('Expected a Prism token with nested token content');
-  }
+function insideOf(token: Prism.Token | string | undefined): Array<Prism.Token | string> {
+  expect.assert(token instanceof Prism.Token && Array.isArray(token.content));
   return token.content;
 }
 
@@ -27,14 +25,6 @@ function tokenPairs(items: Array<Prism.Token | string>): Array<[string, string]>
   return items
     .filter((item): item is Prism.Token => typeof item !== 'string')
     .map(token => [token.type, typeof token.content === 'string' ? token.content : '']);
-}
-
-function expectRejected(type: string, lines: ReadonlyArray<string>): void {
-  for (const line of lines) {
-    expect(tokensOf(line).some(item => item instanceof Prism.Token && item.type === type)).toBe(
-      false,
-    );
-  }
 }
 
 describe('Prism YAML-backed JTF languages', () => {
@@ -63,37 +53,61 @@ describe('Prism jtf-rule divider-group', () => {
   it('should tokenize a minimal valid divider line with exact inner tokens', () => {
     const [token] = tokensOf('--- [A] r');
 
-    expect(token).toBeInstanceOf(Prism.Token);
-    expect((token as Prism.Token).type).toBe('divider-group');
-    expect(tokenPairs(insideOf(token!))).toEqual([
-      ['punctuation', '---'],
-      ['important', '[A]'],
-      ['comment', 'r'],
-    ]);
+    expect.assert(token instanceof Prism.Token);
+    expect(token.type).toBe('divider-group');
+    expect(tokenPairs(insideOf(token))).toMatchInlineSnapshot(`
+      [
+        [
+          "punctuation",
+          "---",
+        ],
+        [
+          "important",
+          "[A]",
+        ],
+        [
+          "comment",
+          "r",
+        ],
+      ]
+    `);
   });
 
   it('should allow multiple dashes, whitespace, digits, and underscores in rule ids', () => {
     const [token] = tokensOf('-----\t  [Ind Step]\t  rule_2a');
 
-    expect(token).toBeInstanceOf(Prism.Token);
-    expect(tokenPairs(insideOf(token!))).toEqual([
-      ['punctuation', '-----'],
-      ['important', '[Ind Step]'],
-      ['comment', 'rule_2a'],
-    ]);
+    expect.assert(token instanceof Prism.Token);
+    expect(tokenPairs(insideOf(token))).toMatchInlineSnapshot(`
+      [
+        [
+          "punctuation",
+          "-----",
+        ],
+        [
+          "important",
+          "[Ind Step]",
+        ],
+        [
+          "comment",
+          "rule_2a",
+        ],
+      ]
+    `);
   });
 
-  it('should reject invalid divider lines', () => {
-    expectRejected('divider-group', [
-      '-- [A] r',
-      '--- [] r',
-      '--- [A]B] r',
-      '--- [A] Rule',
-      '--- [A] 1r',
-      '--- [A] r-2',
-      'prefix --- [A] r',
-      '--- [A] r trailing',
-    ]);
+  it.for([
+    '-- [A] r',
+    '--- [] r',
+    '--- [A]B] r',
+    '--- [A] Rule',
+    '--- [A] 1r',
+    '--- [A] r-2',
+    'prefix --- [A] r',
+    '--- [A] r trailing',
+  ])('should reject invalid divider line: %s', line => {
+    expect(
+      tokensOf(line).some(item => item instanceof Prism.Token && item.type === 'divider-group'),
+    ).toBe(false);
   });
 });
 
@@ -105,42 +119,94 @@ describe('Prism jtf-rule identifier-map', () => {
       (item): item is Prism.Token => item instanceof Prism.Token && item.type === 'identifier-map',
     );
     expect(maps).toHaveLength(2);
-    expect(tokenPairs(insideOf(maps[0]!))).toEqual([
-      ['builtin', '?'],
-      ['punctuation', ','],
-      ['keyword', 'as'],
-    ]);
-    expect(tokenPairs(insideOf(maps[1]!))).toEqual([
-      ['builtin', '%'],
-      ['punctuation', ','],
-    ]);
+    expect(tokenPairs(insideOf(maps[0]))).toMatchInlineSnapshot(`
+      [
+        [
+          "builtin",
+          "?",
+        ],
+        [
+          "punctuation",
+          ",",
+        ],
+        [
+          "keyword",
+          "as",
+        ],
+      ]
+    `);
+    expect(tokenPairs(insideOf(maps[1]))).toMatchInlineSnapshot(`
+      [
+        [
+          "builtin",
+          "%",
+        ],
+        [
+          "punctuation",
+          ",",
+        ],
+      ]
+    `);
   });
 
-  it('should reject non-leading or spaceless identifier maps', () => {
-    expectRejected('identifier-map', ['x ? y', '  % a', '?no_space', '%no_space']);
-  });
+  it.for(['x ? y', '  % a', '?no_space', '%no_space'])(
+    'should reject invalid identifier map line: %s',
+    line => {
+      expect(
+        tokensOf(line).some(item => item instanceof Prism.Token && item.type === 'identifier-map'),
+      ).toBe(false);
+    },
+  );
 });
 
 describe('Prism jtf-rule relation-call', () => {
   it('should tokenize relation calls and parenthesized constructors', () => {
     const [token] = tokensOf('add_2 x (succ_1 y) (zero_0)');
 
-    expect(token).toBeInstanceOf(Prism.Token);
-    expect((token as Prism.Token).type).toBe('relation-call');
-    expect(tokenPairs(insideOf(token!))).toEqual([
-      ['function', 'add_2'],
-      ['punctuation', '('],
-      ['operator', 'succ_1'],
-      ['punctuation', ')'],
-      ['punctuation', '('],
-      ['operator', 'zero_0'],
-      ['punctuation', ')'],
-    ]);
+    expect.assert(token instanceof Prism.Token);
+    expect(token.type).toBe('relation-call');
+    expect(tokenPairs(insideOf(token))).toMatchInlineSnapshot(`
+      [
+        [
+          "function",
+          "add_2",
+        ],
+        [
+          "punctuation",
+          "(",
+        ],
+        [
+          "operator",
+          "succ_1",
+        ],
+        [
+          "punctuation",
+          ")",
+        ],
+        [
+          "punctuation",
+          "(",
+        ],
+        [
+          "operator",
+          "zero_0",
+        ],
+        [
+          "punctuation",
+          ")",
+        ],
+      ]
+    `);
   });
 
-  it('should reject invalid relation call lines', () => {
-    expectRejected('relation-call', ['Add x y', '1add x y', '  add x y', 'add', 'add-x y']);
-  });
+  it.for(['Add x y', '1add x y', '  add x y', 'add', 'add-x y'])(
+    'should reject invalid relation call line: %s',
+    line => {
+      expect(
+        tokensOf(line).some(item => item instanceof Prism.Token && item.type === 'relation-call'),
+      ).toBe(false);
+    },
+  );
 
   it('should highlight only matching lines inside multiline and Markdown fenced blocks', () => {
     const markdown = '# Test\n\n```jtf-rule\n? x\nPlain\n--- [B] base\nadd x (zero) x\n```';

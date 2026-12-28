@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/preact';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 
 import { ThemePicker } from '../components/theme-picker.tsx';
 import { stubMatchMedia } from './helpers.ts';
@@ -11,21 +11,15 @@ function radioByName(label: string): HTMLInputElement {
 }
 
 beforeEach(() => {
-  localStorage.clear();
   stubMatchMedia(false);
-});
-
-afterEach(() => {
-  localStorage.clear();
-  vi.unstubAllGlobals();
 });
 
 describe('ThemePicker defaults', () => {
   it('should default to the light theme when the system prefers light and nothing is stored', () => {
     render(<ThemePicker />);
 
-    expect(radioByName('Light').checked).toBe(true);
-    expect(radioByName('Dark').checked).toBe(false);
+    expect(radioByName('Light')).toBeChecked();
+    expect(radioByName('Dark')).not.toBeChecked();
     expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('custom-light');
   });
 
@@ -34,8 +28,8 @@ describe('ThemePicker defaults', () => {
 
     render(<ThemePicker />);
 
-    expect(radioByName('Dark').checked).toBe(true);
-    expect(radioByName('Light').checked).toBe(false);
+    expect(radioByName('Dark')).toBeChecked();
+    expect(radioByName('Light')).not.toBeChecked();
     expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('custom-dark');
   });
 
@@ -45,8 +39,8 @@ describe('ThemePicker defaults', () => {
 
     render(<ThemePicker />);
 
-    expect(radioByName('Dracula').checked).toBe(true);
-    expect(radioByName('Dark').checked).toBe(false);
+    expect(radioByName('Dracula')).toBeChecked();
+    expect(radioByName('Dark')).not.toBeChecked();
     expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('dracula');
   });
 });
@@ -58,8 +52,8 @@ describe('ThemePicker selection', () => {
 
     fireEvent.click(night);
 
-    expect(night.checked).toBe(true);
-    expect(radioByName('Light').checked).toBe(false);
+    expect(night).toBeChecked();
+    expect(radioByName('Light')).not.toBeChecked();
     expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('night');
   });
 
@@ -71,7 +65,7 @@ describe('ThemePicker selection', () => {
     coffee.checked = false;
     fireEvent.change(coffee);
 
-    expect(radioByName('Light').checked).toBe(true);
+    expect(radioByName('Light')).toBeChecked();
     expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('custom-light');
   });
 });

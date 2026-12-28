@@ -21,7 +21,6 @@ function optionByValue(select: HTMLSelectElement, value: string): HTMLOptionElem
 }
 
 function resetAppDom(): void {
-  localStorage.clear();
   document.body.innerHTML = '<div id="app"></div>';
   stubMatchMedia();
   vi.resetModules();
@@ -30,8 +29,6 @@ function resetAppDom(): void {
 function teardownAppDom(): void {
   const app = document.querySelector('#app');
   if (app) render(null, app);
-  localStorage.clear();
-  vi.unstubAllGlobals();
   vi.resetModules();
   document.body.innerHTML = '';
 }
@@ -44,13 +41,13 @@ describe('App mount and layouts', () => {
     await mountApp();
 
     const [layoutSelect, leftTool, rightTool] = screen.getAllByRole<HTMLSelectElement>('combobox');
-    expect(layoutSelect!.value).toBe('sideBySide');
-    expect(leftTool!.value).toBe('edit');
-    expect(rightTool!.value).toBe('preview');
+    expect(layoutSelect!).toHaveValue('sideBySide');
+    expect(leftTool!).toHaveValue('edit');
+    expect(rightTool!).toHaveValue('preview');
     expect(localStorage.getItem(BUFFER_KEY)).toBe(baseSystem);
   });
 
-  it('should switch layouts, apply pane span classes, and reset used tools', async () => {
+  it('should switch to mainStack layout and reset used tools', async () => {
     await mountApp();
     const [layoutSelect] = screen.getAllByRole<HTMLSelectElement>('combobox');
 
@@ -60,19 +57,39 @@ describe('App mount and layouts', () => {
 
     const [, editSelect, previewSelect, trySelect] =
       screen.getAllByRole<HTMLSelectElement>('combobox');
-    expect(layoutSelect!.value).toBe('mainStack');
-    expect(editSelect!.value).toBe('edit');
-    expect(previewSelect!.value).toBe('preview');
-    expect(trySelect!.value).toBe('try');
+    expect(layoutSelect!).toHaveValue('mainStack');
+    expect(editSelect!).toHaveValue('edit');
+    expect(previewSelect!).toHaveValue('preview');
+    expect(trySelect!).toHaveValue('try');
 
     const editCard = editSelect!.closest('.card')!;
     const previewCard = previewSelect!.closest('.card')!;
-    expect(editCard.classList.contains('row-span-2')).toBe(true);
-    expect(previewCard.classList.contains('row-span-2')).toBe(false);
-    expect(previewCard.className).toBe(
-      'card bg-base-100 rounded-none h-full min-h-0 flex flex-col overflow-hidden ',
-    );
+    expect(editCard).toHaveClass('row-span-2');
+    expect(previewCard).not.toHaveClass('row-span-2');
   });
+
+  it.for([
+    { layout: 'single', expectedTools: ['edit'] },
+    { layout: 'stacked', expectedTools: ['edit', 'validate'] },
+    { layout: 'grid', expectedTools: ['edit', 'preview', 'validate', 'try'] },
+  ] as const)(
+    'should render the $layout layout with expected pane tools',
+    async ({ layout, expectedTools }) => {
+      await mountApp();
+      const [layoutSelect] = screen.getAllByRole<HTMLSelectElement>('combobox');
+
+      await act(() => {
+        fireEvent.change(layoutSelect!, { target: { value: layout } });
+      });
+
+      const [, ...paneSelects] = screen.getAllByRole<HTMLSelectElement>('combobox');
+      expect(layoutSelect!).toHaveValue(layout);
+      expect(paneSelects).toHaveLength(expectedTools.length);
+      for (const [index, tool] of expectedTools.entries()) {
+        expect(paneSelects[index]!).toHaveValue(tool);
+      }
+    },
+  );
 });
 
 describe('App pane tool selection', () => {
@@ -81,11 +98,11 @@ describe('App pane tool selection', () => {
 
     const [, leftTool, rightTool] = screen.getAllByRole<HTMLSelectElement>('combobox');
 
-    expect(optionByValue(leftTool!, 'edit').disabled).toBe(false);
-    expect(optionByValue(leftTool!, 'preview').disabled).toBe(true);
-    expect(optionByValue(leftTool!, 'try').disabled).toBe(false);
-    expect(optionByValue(rightTool!, 'edit').disabled).toBe(true);
-    expect(optionByValue(rightTool!, 'preview').disabled).toBe(false);
+    expect(optionByValue(leftTool!, 'edit')).toBeEnabled();
+    expect(optionByValue(leftTool!, 'preview')).toBeDisabled();
+    expect(optionByValue(leftTool!, 'try')).toBeEnabled();
+    expect(optionByValue(rightTool!, 'edit')).toBeDisabled();
+    expect(optionByValue(rightTool!, 'preview')).toBeEnabled();
   });
 
   it('should release the old tool and reserve the new tool when switching a pane', async () => {
@@ -96,11 +113,11 @@ describe('App pane tool selection', () => {
       fireEvent.change(rightTool!, { target: { value: 'none' } });
     });
 
-    expect(leftTool!.value).toBe('edit');
-    expect(rightTool!.value).toBe('none');
-    expect(screen.getByText('No tool selected')).not.toBeNull();
-    expect(optionByValue(leftTool!, 'preview').disabled).toBe(false);
-    expect(optionByValue(leftTool!, 'none').disabled).toBe(true);
+    expect(leftTool!).toHaveValue('edit');
+    expect(rightTool!).toHaveValue('none');
+    expect(screen.getByText('No tool selected')).toBeInTheDocument();
+    expect(optionByValue(leftTool!, 'preview')).toBeEnabled();
+    expect(optionByValue(leftTool!, 'none')).toBeDisabled();
   });
 
   it('should keep the current tool when selecting a tool already used by another pane', async () => {
@@ -112,7 +129,7 @@ describe('App pane tool selection', () => {
       fireEvent.change(leftTool!, { target: { value: 'preview' } });
     });
 
-    expect(leftCard.querySelector('code.language-markdown')).not.toBeNull();
+    expect(leftCard.querySelector('code.language-markdown')).toBeInTheDocument();
     expect(screen.getAllByTestId('preview-tool')).toHaveLength(1);
   });
 });
@@ -126,6 +143,6 @@ describe('App same-tool reselection', () => {
       fireEvent.change(leftTool!, { target: { value: 'edit' } });
     });
 
-    expect(leftTool!.value).toBe('edit');
+    expect(leftTool!).toHaveValue('edit');
   });
 });

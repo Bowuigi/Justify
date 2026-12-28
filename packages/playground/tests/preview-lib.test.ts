@@ -1,38 +1,25 @@
 import type { System } from '@justify/core';
+import { makeRelation, makeRule, makeSystem } from '@justify/test-utils/builders.ts';
 import { describe, expect, it } from 'vitest';
 
 import { humanizeIdentifier, previewSections } from '../lib/preview.ts';
 
-function rule(id: string): System['relations'][string]['rules'][number] {
-  return {
-    literals: {},
-    patterns: {},
-    premises: [],
-    rule: { id, tex: id },
-    variables: {},
-  };
-}
-
-const testSystem: System = {
+const testSystem: System = makeSystem({
   description: 'Starter System, natural numbers',
   relations: {
-    add: {
-      arguments: [],
+    add: makeRelation({
       description: 'Add',
-      fixity: 'none',
-      rules: [rule('base'), rule('ind')],
-      tex_parts: [],
-    },
-    leq: {
-      arguments: [],
+      rules: [
+        makeRule({ rule: { id: 'base', tex: 'base' } }),
+        makeRule({ rule: { id: 'ind', tex: 'ind' } }),
+      ],
+    }),
+    leq: makeRelation({
       description: 'Less or equal',
-      fixity: 'none',
       rules: [],
-      tex_parts: [],
-    },
+    }),
   },
-  syntax: {},
-};
+});
 
 describe('humanizeIdentifier', () => {
   it('should capitalize a single word', () => {

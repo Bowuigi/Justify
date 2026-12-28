@@ -1,21 +1,28 @@
-import { fc, it as fcIt } from '@fast-check/vitest';
-import type { DerivationTerm, Query, QueryResultSolution, System } from '@justify/core';
+import { it as fcIt } from '@fast-check/vitest';
+import type { Derivation, DerivationTerm, Query, System } from '@justify/core';
 import type * as Inferencer from '@justify/inferencer';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { drvCon, drvLit, drvVar, makeRelation, makeSystem } from '@justify/test-utils/builders.ts';
+import { loadSystemJson } from '@justify/test-utils/examples.ts';
+import { describe, expect, it, vi } from 'vitest';
 
 import { tryQuery } from '../lib/try.ts';
+import { createQuery, createSolution, whitespaceArb } from './helpers.ts';
 
-const performed = vi.hoisted(() => ({ performQuery: vi.fn() }));
+const performed = vi.hoisted(() => ({
+  performQuery: vi.fn(),
+  realPerformQuery: null as typeof Inferencer.performQuery | null,
+}));
 
 vi.mock('@justify/inferencer', async importOriginal => {
   const actual = await importOriginal<typeof Inferencer>();
+  performed.realPerformQuery = actual.performQuery;
   return {
     ...actual,
     performQuery: performed.performQuery,
   };
 });
 
-const system: System = {
+const system: System = makeSystem({
   description: 'Test System',
   syntax: {
     number: {
@@ -34,58 +41,42 @@ const system: System = {
     },
   },
   relations: {
-    add: {
+    add: makeRelation({
       description: 'Add',
       tex_parts: ['+'],
-      fixity: 'none',
       arguments: [
         { from: 'number', id: 'n', tex: 'n' },
         { from: 'number', id: 'm', tex: 'm' },
         { from: 'number', id: 'k', tex: 'k' },
       ],
-      rules: [],
-    },
+    }),
   },
-};
+});
 
-const validQuery: Query = {
+const validQuery: Query = createQuery({
   variables: { p: 'p', q: 'q', k: 'k' },
-  literals: {},
-  max_results: 1,
-  relation: 'add',
   args: [
     { is: 'ref', to: 'p' },
     { is: 'ref', to: 'q' },
     { is: 'ref', to: 'k' },
   ],
-};
+});
 
 const validQueryText = JSON.stringify(validQuery);
-const zeroTerm: DerivationTerm = { is: 'con', from: 'number', tag: 'zero', args: [] };
-const emptyConstraints: QueryResultSolution['constraints'] = { neq: [], not_con: [] };
-
-function solutionWith(
-  term: DerivationTerm,
-  constraints: QueryResultSolution['constraints'] = emptyConstraints,
-): QueryResultSolution {
-  return { variables: { p: term }, constraints };
-}
+const zeroTerm: DerivationTerm = drvCon('zero', [], 'number');
+const oneTerm: DerivationTerm = drvCon('succ', [zeroTerm], 'number');
+const twoTerm: DerivationTerm = drvCon('succ', [oneTerm], 'number');
 
 function throwNonError(): never {
   const value: unknown = 'string error';
   throw value;
 }
 
-beforeEach(() => {
-  performed.performQuery.mockReset();
-});
-
 describe('tryQuery invalid', () => {
   it('should return invalid for malformed JSON without calling the inferencer', () => {
     const outcome = tryQuery('{ not json', system);
 
-    expect(outcome.status).toBe('invalid');
-    if (outcome.status !== 'invalid') return;
+    expect.assert(outcome.status === 'invalid');
     expect(outcome.diagnostics.length).toBeGreaterThan(0);
     expect(outcome.diagnostics[0]!.source).toBe('<query>');
     expect(performed.performQuery).not.toHaveBeenCalled();
@@ -96,18 +87,15 @@ describe('tryQuery invalid', () => {
 
     const outcome = tryQuery(JSON.stringify(bad), system);
 
-    expect(outcome.status).toBe('invalid');
-    if (outcome.status !== 'invalid') return;
+    expect.assert(outcome.status === 'invalid');
     expect(outcome.diagnostics.length).toBeGreaterThan(0);
     expect(outcome.diagnostics[0]!.source).toBe('<query>');
     expect(performed.performQuery).not.toHaveBeenCalled();
   });
 
-  fcIt.prop([fc.string({ unit: fc.constantFrom(' ', '\t', '\n', '\r') })])(
+  fcIt.prop([whitespaceArb])(
     'should return empty for any whitespace-only query string',
     whitespace => {
-      performed.performQuery.mockReset();
-
       const outcome = tryQuery(whitespace, system);
 
       expect(outcome.status).toBe('empty');
@@ -126,17 +114,47 @@ describe('tryQuery execution and bindings', () => {
     expect(performed.performQuery).toHaveBeenCalledWith(system, validQuery);
   });
 
-  it('should return success with solutions converted to bindings and derivation TeX', () => {
-    performed.performQuery.mockReturnValue([solutionWith(zeroTerm)]);
+  it('should return success with solutions converted to bindings and null derivation TeX', () => {
+    performed.performQuery.mockReturnValue([createSolution({ p: zeroTerm })]);
 
     const outcome = tryQuery(validQueryText, system);
 
-    expect(outcome.status).toBe('success');
-    if (outcome.status !== 'success') return;
+    expect.assert(outcome.status === 'success');
     expect(outcome.solutions[0]!.bindings).toEqual([
       { id: 'p', texId: 'p', texValue: String.raw`\jgNumberZero{}` },
     ]);
     expect(outcome.solutions[0]!.derivationTeX).toBeNull();
+  });
+
+  it('should extract non-null derivationTeX when a solution includes a derivation', () => {
+    const derivation: Derivation = {
+      relation: 'add',
+      rule: 'base',
+      args: [zeroTerm, zeroTerm, zeroTerm],
+      premises: [],
+    };
+    performed.performQuery.mockReturnValue([createSolution({ p: zeroTerm }, { derivation })]);
+
+    const outcome = tryQuery(validQueryText, system);
+
+    expect.assert(outcome.status === 'success');
+    expect(outcome.solutions[0]!.derivationTeX).toBe(
+      String.raw`\jyTree{base}{}{\jrAdd{\jgNumberZero{}}{\jgNumberZero{}}{\jgNumberZero{}}}`,
+    );
+  });
+
+  it('should run a query through the real inferencer against base-system', () => {
+    expect.assert(performed.realPerformQuery !== null);
+    performed.performQuery.mockImplementationOnce(performed.realPerformQuery);
+    const baseJson = loadSystemJson('base-system');
+    const query = createQuery({ max_results: 1 });
+
+    const outcome = tryQuery(JSON.stringify(query), baseJson);
+
+    expect.assert(outcome.status === 'success');
+    expect(outcome.solutions).toHaveLength(1);
+    expect(outcome.solutions[0]!.bindings.length).toBeGreaterThan(0);
+    expect(outcome.solutions[0]!.derivationTeX).toBeTypeOf('string');
   });
 });
 
@@ -146,43 +164,49 @@ describe('tryQuery binding formatting and order', () => {
       ...validQuery,
       variables: { p: String.raw`\mathbf{p}`, q: 'q', k: 'k' },
     };
-    performed.performQuery.mockReturnValue([solutionWith(zeroTerm)]);
+    performed.performQuery.mockReturnValue([createSolution({ p: zeroTerm })]);
 
     const outcome = tryQuery(JSON.stringify(styledQuery), system);
 
-    expect(outcome.status).toBe('success');
-    if (outcome.status !== 'success') return;
+    expect.assert(outcome.status === 'success');
     expect(outcome.solutions[0]!.bindings[0]!.texId).toBe(String.raw`\mathbf{p}`);
   });
 
-  it('should keep solutions in inferencer order', () => {
+  it('should keep distinct solutions in inferencer order', () => {
     performed.performQuery.mockReturnValue([
-      solutionWith(zeroTerm),
-      solutionWith(zeroTerm),
-      solutionWith(zeroTerm),
+      createSolution({ p: zeroTerm }),
+      createSolution({ p: oneTerm }),
+      createSolution({ p: twoTerm }),
     ]);
 
     const outcome = tryQuery(validQueryText, system);
 
-    expect(outcome.status).toBe('success');
-    if (outcome.status !== 'success') return;
-    expect(outcome.solutions).toHaveLength(3);
+    expect.assert(outcome.status === 'success');
+    expect(outcome.solutions.map(solution => solution.bindings[0]!.texValue)).toEqual([
+      String.raw`\jgNumberZero{}`,
+      String.raw`\jgNumberSucc{\jgNumberZero{}}`,
+      String.raw`\jgNumberSucc{\jgNumberSucc{\jgNumberZero{}}}`,
+    ]);
   });
 
   it('should map both neq and not_con constraints in a single solution', () => {
-    const left: DerivationTerm = { is: 'var', id: 'p', counter: 0 };
-    const right: DerivationTerm = { is: 'var', id: 'q', counter: 0 };
+    const left = drvVar('p', 0);
+    const right = drvVar('q', 0);
     performed.performQuery.mockReturnValue([
-      solutionWith(zeroTerm, {
-        neq: [{ a: left, b: right }],
-        not_con: [{ from: 'number', tag: 'zero', term: left }],
-      }),
+      createSolution(
+        { p: zeroTerm },
+        {
+          constraints: {
+            neq: [{ a: left, b: right }],
+            not_con: [{ from: 'number', tag: 'zero', term: left }],
+          },
+        },
+      ),
     ]);
 
     const outcome = tryQuery(validQueryText, system);
 
-    expect(outcome.status).toBe('success');
-    if (outcome.status !== 'success') return;
+    expect.assert(outcome.status === 'success');
     expect(outcome.solutions[0]!.constraints).toEqual([
       { kind: 'neq', left: String.raw`p^{0}`, right: String.raw`q^{0}` },
       { kind: 'not_con', term: String.raw`p^{0}`, constructor: 'number/zero' },
@@ -192,22 +216,19 @@ describe('tryQuery binding formatting and order', () => {
 
 describe('tryQuery unbound variables in constraints', () => {
   it('should report unbound variables referenced on either side of a neq constraint', () => {
-    const unboundLeft: DerivationTerm = { is: 'var', id: 'p', counter: 0 };
-    const unboundRight: DerivationTerm = { is: 'var', id: 'q', counter: 0 };
-    const nestedRight: DerivationTerm = {
-      is: 'con',
-      from: 'number',
-      tag: 'succ',
-      args: [unboundRight],
-    };
+    const unboundLeft = drvVar('p', 0);
+    const unboundRight = drvVar('q', 0);
+    const nestedRight = drvCon('succ', [unboundRight], 'number');
     performed.performQuery.mockReturnValue([
-      { variables: {}, constraints: { neq: [{ a: unboundLeft, b: nestedRight }], not_con: [] } },
+      createSolution(
+        {},
+        { constraints: { neq: [{ a: unboundLeft, b: nestedRight }], not_con: [] } },
+      ),
     ]);
 
     const outcome = tryQuery(validQueryText, system);
 
-    expect(outcome.status).toBe('success');
-    if (outcome.status !== 'success') return;
+    expect.assert(outcome.status === 'success');
     expect(outcome.solutions[0]!.unboundVariables).toEqual([
       { id: 'p', texId: 'p' },
       { id: 'q', texId: 'q' },
@@ -216,26 +237,22 @@ describe('tryQuery unbound variables in constraints', () => {
 
   it('should handle literal terms and not_con-only unbound variables in constraints', () => {
     const litQuery: Query = { ...validQuery, literals: { n: 'n' } };
-    const nested: DerivationTerm = {
-      is: 'con',
-      from: 'number',
-      tag: 'succ',
-      args: [{ is: 'var', id: 'p', counter: 0 }],
-    };
+    const nested = drvCon('succ', [drvVar('p', 0)], 'number');
     performed.performQuery.mockReturnValue([
-      {
-        variables: {},
-        constraints: {
-          neq: [{ a: { is: 'lit', id: 'n' }, b: zeroTerm }],
-          not_con: [{ from: 'number', tag: 'zero', term: nested }],
+      createSolution(
+        {},
+        {
+          constraints: {
+            neq: [{ a: drvLit('n'), b: zeroTerm }],
+            not_con: [{ from: 'number', tag: 'zero', term: nested }],
+          },
         },
-      },
+      ),
     ]);
 
     const outcome = tryQuery(JSON.stringify(litQuery), system);
 
-    expect(outcome.status).toBe('success');
-    if (outcome.status !== 'success') return;
+    expect.assert(outcome.status === 'success');
     expect(outcome.solutions[0]!.unboundVariables).toEqual([{ id: 'p', texId: 'p' }]);
   });
 });
@@ -246,8 +263,7 @@ describe('tryQuery fatal errors', () => {
 
     const outcome = tryQuery(validQueryText, system);
 
-    expect(outcome.status).toBe('fatal');
-    if (outcome.status !== 'fatal') return;
+    expect.assert(outcome.status === 'fatal');
     expect(outcome.message).toContain('boom');
   });
 
@@ -258,8 +274,7 @@ describe('tryQuery fatal errors', () => {
 
     const outcome = tryQuery(validQueryText, system);
 
-    expect(outcome.status).toBe('fatal');
-    if (outcome.status !== 'fatal') return;
+    expect.assert(outcome.status === 'fatal');
     expect(outcome.message).toBe('kaboom');
   });
 
@@ -268,8 +283,7 @@ describe('tryQuery fatal errors', () => {
 
     const outcome = tryQuery(validQueryText, system);
 
-    expect(outcome.status).toBe('fatal');
-    if (outcome.status !== 'fatal') return;
+    expect.assert(outcome.status === 'fatal');
     expect(outcome.message).toBe('string error');
   });
 });

@@ -4,12 +4,17 @@ import path from 'node:path';
 import process from 'node:process';
 import { stripVTControlCharacters } from 'node:util';
 
-import { afterEach, beforeEach, vi } from 'vitest';
+import { exampleDir } from '@justify/test-utils/examples.ts';
+import { it as baseIt, onTestFinished, vi } from 'vitest';
 
-export const repoRoot = path.resolve(import.meta.dirname, '../../..');
-export const natSystem = path.join(repoRoot, 'examples/nat/system.jtf.json');
-export const natQueryEqual = path.join(repoRoot, 'examples/nat/query-equal.jtf.json');
-export const baseMarkdown = path.join(repoRoot, 'packages/playground/base-system.jtf.md');
+export { repoRoot } from '@justify/test-utils/examples.ts';
+export const natSystem = path.join(exampleDir('nat'), 'system.jtf.json');
+export const natQueryEqual = path.join(exampleDir('nat'), 'query-equal.jtf.json');
+export const natMarkdown = path.join(exampleDir('nat'), 'system.jtf.md');
+export const stlcSystem = path.join(exampleDir('stlc-unit'), 'system.jtf.json');
+export const stlcQuerySimple = path.join(exampleDir('stlc-unit'), 'query-simple.jtf.json');
+export const stlcMarkdown = path.join(exampleDir('stlc-unit'), 'system.jtf.md');
+export const baseMarkdown = path.join(exampleDir('base-system'), 'system.jtf.md');
 
 export interface StreamSnapshot {
   isTTY: PropertyDescriptor | undefined;
@@ -27,42 +32,37 @@ export interface TempDir {
   write: (name: string, content: string) => Promise<string>;
 }
 
-export function useTempDir(prefix: string): TempDir {
-  let dir = '';
-
-  beforeEach(async () => {
-    dir = await mkdtemp(path.join(tmpdir(), prefix));
-  });
-
-  afterEach(async () => {
-    if (dir !== '') {
+export const cliIt = baseIt.extend<{ tempDir: TempDir }>({
+  // oxlint-disable-next-line no-empty-pattern
+  tempDir: async ({}, use) => {
+    const dir = await mkdtemp(path.join(tmpdir(), 'justify-cli-'));
+    try {
+      await use({
+        path: (...parts) => path.join(dir, ...parts),
+        write: async (name, content) => {
+          const filePath = path.join(dir, name);
+          await writeFile(filePath, content, { encoding: 'utf8' });
+          return filePath;
+        },
+      });
+    } finally {
       await rm(dir, { recursive: true, force: true });
-      dir = '';
     }
-  });
-
-  return {
-    path: (...parts) => path.join(dir, ...parts),
-    write: async (name, content) => {
-      const filePath = path.join(dir, name);
-      await writeFile(filePath, content, { encoding: 'utf8' });
-      return filePath;
-    },
-  };
-}
+  },
+});
 
 export function enoentMessage(filePath: string): string {
   return `${filePath}, Error: ENOENT: no such file or directory, open '${filePath}'`;
 }
 
-export function captureStream(stream: NodeJS.WriteStream): StreamSnapshot {
+function captureStream(stream: NodeJS.WriteStream): StreamSnapshot {
   return {
     isTTY: Object.getOwnPropertyDescriptor(stream, 'isTTY'),
     getColorDepth: Object.getOwnPropertyDescriptor(stream, 'getColorDepth'),
   };
 }
 
-export function restoreStream(stream: NodeJS.WriteStream, snapshot: StreamSnapshot): void {
+function restoreStream(stream: NodeJS.WriteStream, snapshot: StreamSnapshot): void {
   if (snapshot.isTTY === undefined) {
     Reflect.deleteProperty(stream, 'isTTY');
   } else {
@@ -76,6 +76,10 @@ export function restoreStream(stream: NodeJS.WriteStream, snapshot: StreamSnapsh
 }
 
 export function setColorSupport(stream: NodeJS.WriteStream, enabled: boolean): void {
+  const snapshot = captureStream(stream);
+  onTestFinished(() => {
+    restoreStream(stream, snapshot);
+  });
   Object.defineProperty(stream, 'isTTY', { value: enabled, configurable: true });
   Object.defineProperty(stream, 'getColorDepth', {
     value: () => (enabled ? 8 : 1),
@@ -84,18 +88,18 @@ export function setColorSupport(stream: NodeJS.WriteStream, enabled: boolean): v
 }
 
 export async function runCli(args: Array<string>): Promise<CliRun> {
-  const stdoutLines: Array<string> = [];
-  const stderrLines: Array<string> = [];
+  let stdout = '';
+  let stderr = '';
   const originalArgv = [...process.argv];
   const originalExitCode = process.exitCode;
   const logSpy = vi.spyOn(globalThis.console, 'log').mockImplementation((value: unknown) => {
-    stdoutLines.push(stripVTControlCharacters(String(value)));
+    stdout += `${stripVTControlCharacters(String(value))}\n`;
   });
   const errorSpy = vi.spyOn(globalThis.console, 'error').mockImplementation((value: unknown) => {
-    stderrLines.push(stripVTControlCharacters(String(value)));
+    stderr += `${stripVTControlCharacters(String(value))}\n`;
   });
   const stderrWriteSpy = vi.spyOn(process.stderr, 'write').mockImplementation(chunk => {
-    stderrLines.push(stripVTControlCharacters(String(chunk)));
+    stderr += stripVTControlCharacters(String(chunk));
     return true;
   });
 
@@ -107,8 +111,8 @@ export async function runCli(args: Array<string>): Promise<CliRun> {
 
     return {
       exitCode: process.exitCode,
-      stdout: stdoutLines.join('\n'),
-      stderr: stderrLines.join('\n'),
+      stdout,
+      stderr,
     };
   } finally {
     logSpy.mockRestore();

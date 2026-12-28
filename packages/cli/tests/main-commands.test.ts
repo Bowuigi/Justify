@@ -1,179 +1,229 @@
-import { describe, expect, it } from 'vitest';
+import { con, makeQuery } from '@justify/test-utils/builders.ts';
+import { loadQueryResultJson, loadSystemJson, loadTextFile } from '@justify/test-utils/examples.ts';
+import { describe, expect } from 'vitest';
 
 import {
   baseMarkdown,
+  cliIt as it,
   enoentMessage,
+  natMarkdown,
   natQueryEqual,
   natSystem,
   runCli,
-  useTempDir,
+  stlcMarkdown,
+  stlcSystem,
 } from './helpers.ts';
 
-const temp = useTempDir('justify-cli-commands-');
+const exampleSystems = [
+  { name: 'nat', systemFile: natSystem, markdownFile: natMarkdown },
+  { name: 'stlc-unit', systemFile: stlcSystem, markdownFile: stlcMarkdown },
+  { name: 'base-system', markdownFile: baseMarkdown },
+] as const;
 
 describe('CLI infer output', () => {
-  it('should print human-readable solutions separated by newlines', async () => {
+  it('should print human-readable solutions matching the golden file', async () => {
     const run = await runCli(['infer', natSystem, natQueryEqual]);
 
-    expect([run.exitCode, run.stderr]).toEqual([0, '']);
-    expect(run.stdout).toBe(
-      [
-        'Bindings',
-        '  p = zero()',
-        '  q = zero()',
-        'Derivation',
-        '[base] equal(zero(), zero())',
-        '',
-        'Bindings',
-        '  p = succ(zero())',
-        '  q = succ(zero())',
-        'Derivation',
-        '[ind] equal(succ(zero()), succ(zero()))',
-        '│ [base] equal(zero(), zero())',
-        '',
-      ].join('\n'),
-    );
+    expect(run).toSucceedWithStdout(loadTextFile('nat', 'query-equal.txt'));
   });
 
-  it('should print machine-readable QueryResult JSON when -m is passed', async () => {
+  it('should print machine-readable QueryResult JSON matching the golden file when -m is passed', async () => {
     const run = await runCli(['infer', '-m', natSystem, natQueryEqual]);
 
-    expect([run.exitCode, run.stderr]).toEqual([0, '']);
-    const parsed = JSON.parse(run.stdout) as { count: number; solutions: Array<unknown> };
-    expect(parsed.count).toBe(2);
-    expect(parsed.solutions).toHaveLength(2);
+    expect(run).toSucceedWithStdout();
+    expect(JSON.parse(run.stdout)).toEqual(loadQueryResultJson('nat', 'equal'));
+  });
+
+  it('should handle a 0-solution query in machine-readable mode', async ({ tempDir }) => {
+    const zeroResultQuery = await tempDir.write(
+      'zero.json',
+      JSON.stringify(
+        makeQuery({
+          relation: 'equal',
+          args: [con('zero', [], 'number'), con('succ', [con('zero', [], 'number')], 'number')],
+          max_results: 1,
+        }),
+      ),
+    );
+
+    const run = await runCli(['infer', '-m', natSystem, zeroResultQuery]);
+
+    expect(run).toSucceedWithStdout('{"solutions":[],"count":0}\n');
+  });
+
+  it('should handle a 0-solution query in human-readable mode', async ({ tempDir }) => {
+    const zeroResultQuery = await tempDir.write(
+      'zero.json',
+      JSON.stringify(
+        makeQuery({
+          relation: 'equal',
+          args: [con('zero', [], 'number'), con('succ', [con('zero', [], 'number')], 'number')],
+          max_results: 1,
+        }),
+      ),
+    );
+
+    const run = await runCli(['infer', natSystem, zeroResultQuery]);
+
+    // Suspected bug: runInfer prints console.log('') when solutions is empty, producing a single blank line.
+    expect(run).toSucceedWithStdout('\n');
   });
 });
 
 describe('CLI infer argument and read errors', () => {
-  it.each([
+  it.for([
     { label: 'no arguments', args: ['infer'] },
     { label: 'an unknown flag', args: ['infer', '-x', natSystem, natQueryEqual] },
     { label: 'too many arguments', args: ['infer', '-m', natSystem, natQueryEqual, 'extra'] },
   ])('should fail with usage error for $label', async ({ args }) => {
     const run = await runCli(args);
 
-    expect([run.exitCode, run.stdout, run.stderr]).toEqual([
-      1,
-      '',
+    expect(run).toFailWithUsageError(
       'Wrong number of arguments.\nUsage: justify infer [-m] <system-file> <query-file>',
-    ]);
+    );
   });
 
-  it.each(['system', 'query'] as const)(
-    'should fail when the %s file cannot be read',
-    async which => {
-      const missing = temp.path('missing.json');
-      const args =
-        which === 'system' ? ['infer', missing, natQueryEqual] : ['infer', natSystem, missing];
+  it('should fail when the system file cannot be read', async ({ tempDir }) => {
+    const missing = tempDir.path('missing.json');
 
-      const run = await runCli(args);
+    const run = await runCli(['infer', missing, natQueryEqual]);
 
-      expect([run.exitCode, run.stdout, run.stderr]).toEqual([1, '', enoentMessage(missing)]);
-    },
-  );
+    expect(run).toFailWithStderr(`${enoentMessage(missing)}\n`);
+  });
+
+  it('should fail when the query file cannot be read', async ({ tempDir }) => {
+    const missing = tempDir.path('missing.json');
+
+    const run = await runCli(['infer', natSystem, missing]);
+
+    expect(run).toFailWithStderr(`${enoentMessage(missing)}\n`);
+  });
+
+  it('should fail and report both files when neither can be read', async ({ tempDir }) => {
+    const missingSys = tempDir.path('missing-sys.json');
+    const missingQuery = tempDir.path('missing-query.json');
+
+    const run = await runCli(['infer', missingSys, missingQuery]);
+
+    expect(run).toFailWithStderr(enoentMessage(missingSys));
+    expect(run.stderr).toContain(enoentMessage(missingQuery));
+  });
 });
 
 describe('CLI infer parse and runtime errors', () => {
-  it.each([
-    { label: 'system only', badSys: true, badQuery: false },
-    { label: 'query only', badSys: false, badQuery: true },
-    { label: 'both files', badSys: true, badQuery: true },
-  ])('should report parse diagnostics for $label', async ({ badSys, badQuery }) => {
-    const badSystemFile = await temp.write('bad-sys.json', '{');
-    const badQueryFile = await temp.write('bad-q.json', '{');
+  it('should report parse diagnostics for invalid system file only', async ({ tempDir }) => {
+    const badSystemFile = await tempDir.write('bad-sys.json', '{');
 
-    const run = await runCli([
-      'infer',
-      badSys ? badSystemFile : natSystem,
-      badQuery ? badQueryFile : natQueryEqual,
-    ]);
+    const run = await runCli(['infer', badSystemFile, natQueryEqual]);
 
-    expect([run.exitCode, run.stdout]).toEqual([1, '']);
-    if (badSys) expect(run.stderr).toContain(badSystemFile);
-    if (badQuery) expect(run.stderr).toContain(badQueryFile);
+    expect(run).toFailWithStderr(badSystemFile);
   });
 
-  it('should print the runtime error to stderr and exit 1 when performQuery fails', async () => {
-    const unknownRelQuery = await temp.write(
+  it('should report parse diagnostics for invalid query file only', async ({ tempDir }) => {
+    const badQueryFile = await tempDir.write('bad-q.json', '{');
+
+    const run = await runCli(['infer', natSystem, badQueryFile]);
+
+    expect(run).toFailWithStderr(badQueryFile);
+  });
+
+  it('should report parse diagnostics for both invalid files', async ({ tempDir }) => {
+    const badSystemFile = await tempDir.write('bad-sys.json', '{');
+    const badQueryFile = await tempDir.write('bad-q.json', '{');
+
+    const run = await runCli(['infer', badSystemFile, badQueryFile]);
+
+    expect(run).toFailWithStderr(badSystemFile);
+    expect(run.stderr).toContain(badQueryFile);
+  });
+
+  it('should print the runtime error to stderr and exit 1 when performQuery fails', async ({
+    tempDir,
+  }) => {
+    const unknownRelQuery = await tempDir.write(
       'unknown-rel.json',
-      JSON.stringify({
-        variables: {},
-        literals: {},
-        max_results: 1,
-        relation: 'does_not_exist',
-        args: [],
-      }),
+      JSON.stringify(makeQuery({ relation: 'does_not_exist' })),
     );
 
     const run = await runCli(['infer', natSystem, unknownRelQuery]);
 
-    expect([run.exitCode, run.stdout]).toEqual([1, '']);
-    expect(run.stderr).toContain('Fatal error on execution');
+    expect(run).toFailWithStderr('Fatal error on execution');
   });
 });
 
 describe('CLI single-file command errors', () => {
-  it.each([
-    { cmd: 'to-tex', usage: 'to-tex <system-file>' },
-    { cmd: 'from-markdown', usage: 'from-markdown <file.jtf.md>' },
-  ])('should fail with usage error for $cmd when given no arguments', async ({ cmd, usage }) => {
-    const run = await runCli([cmd]);
+  it.for([
+    { label: 'to-tex with no args', args: ['to-tex'], usage: 'to-tex <system-file>' },
+    {
+      label: 'to-tex with extra args',
+      args: ['to-tex', natSystem, 'extra'],
+      usage: 'to-tex <system-file>',
+    },
+    {
+      label: 'from-markdown with no args',
+      args: ['from-markdown'],
+      usage: 'from-markdown <file.jtf.md>',
+    },
+    {
+      label: 'from-markdown with extra args',
+      args: ['from-markdown', baseMarkdown, 'extra'],
+      usage: 'from-markdown <file.jtf.md>',
+    },
+  ])('should fail with usage error for $label', async ({ args, usage }) => {
+    const run = await runCli(args);
 
-    expect([run.exitCode, run.stdout, run.stderr]).toEqual([
-      1,
-      '',
-      `Wrong number of arguments.\nUsage: justify ${usage}`,
-    ]);
+    expect(run).toFailWithUsageError(`Wrong number of arguments.\nUsage: justify ${usage}`);
   });
 
-  it.each([
+  it.for([
     { cmd: 'to-tex', file: 'missing.json' },
     { cmd: 'from-markdown', file: 'missing.jtf.md' },
-  ])('should fail for $cmd when the input file cannot be read', async ({ cmd, file }) => {
-    const missing = temp.path(file);
+  ])(
+    'should fail for $cmd when the input file cannot be read',
+    async ({ cmd, file }, { tempDir }) => {
+      const missing = tempDir.path(file);
 
-    const run = await runCli([cmd, missing]);
+      const run = await runCli([cmd, missing]);
 
-    expect([run.exitCode, run.stdout, run.stderr]).toEqual([1, '', enoentMessage(missing)]);
-  });
+      expect(run).toFailWithStderr(`${enoentMessage(missing)}\n`);
+    },
+  );
 });
 
 describe('CLI to-tex', () => {
-  it('should print TeX definitions for a valid system file', async () => {
-    const run = await runCli(['to-tex', natSystem]);
+  it.for([
+    { name: 'nat', systemFile: natSystem },
+    { name: 'stlc-unit', systemFile: stlcSystem },
+  ])('should print TeX matching the golden file for $name', async ({ name, systemFile }) => {
+    const run = await runCli(['to-tex', systemFile]);
 
-    expect([run.exitCode, run.stderr]).toEqual([0, '']);
-    expect(run.stdout).toContain(String.raw`\newcommand{\jgNumberZero}[0]{0}`);
+    expect(run).toSucceedWithStdout(loadTextFile(name, 'system.sty'));
   });
 
-  it('should report diagnostics when the system file fails JSON parsing', async () => {
-    const invalid = await temp.write('invalid.json', '{');
+  it('should report diagnostics when the system file fails JSON parsing', async ({ tempDir }) => {
+    const invalid = await tempDir.write('invalid.json', '{');
 
     const run = await runCli(['to-tex', invalid]);
 
-    expect([run.exitCode, run.stdout]).toEqual([1, '']);
-    expect(run.stderr).toContain(invalid);
+    expect(run).toFailWithStderr(invalid);
   });
 });
 
 describe('CLI from-markdown', () => {
-  it('should extract JSON from a valid Markdown DSL file', async () => {
-    const run = await runCli(['from-markdown', baseMarkdown]);
+  it.for(exampleSystems)(
+    'should extract JSON matching the golden system for $name',
+    async ({ name, markdownFile }) => {
+      const run = await runCli(['from-markdown', markdownFile]);
 
-    expect([run.exitCode, run.stderr]).toEqual([0, '']);
-    const extracted = JSON.parse(run.stdout) as {
-      description: string;
-      syntax: Record<string, unknown>;
-      relations: Record<string, unknown>;
-    };
-    expect(extracted.description).toBe('Starter System, natural numbers');
-    expect(extracted.syntax).toHaveProperty('number');
-    expect(extracted.relations).toHaveProperty('add');
-  });
+      expect(run).toSucceedWithStdout();
+      expect(JSON.parse(run.stdout)).toEqual(loadSystemJson(name));
+    },
+  );
 
-  it('should report diagnostics and exit 1 while still printing extracted JSON on invalid markdown', async () => {
-    const invalidMd = await temp.write(
+  it('should report diagnostics and exit 1 while printing partial extracted JSON on invalid markdown', async ({
+    tempDir,
+  }) => {
+    const invalidMd = await tempDir.write(
       'broken.jtf.md',
       ['# Syntax', '', '```jtf-syntax', 'not: [valid', '```'].join('\n'),
     );
@@ -182,6 +232,12 @@ describe('CLI from-markdown', () => {
 
     expect(run.exitCode).toBe(1);
     expect(run.stderr).toContain(invalidMd);
-    expect(JSON.parse(run.stdout)).toBeTypeOf('object');
+    expect(JSON.parse(run.stdout)).toMatchInlineSnapshot(`
+      {
+        "description": "",
+        "relations": {},
+        "syntax": {},
+      }
+    `);
   });
 });

@@ -1,71 +1,36 @@
 import process from 'node:process';
 import { stripVTControlCharacters } from 'node:util';
 
-import type {
-  Derivation,
-  DerivationTerm,
-  QueryResultSolution,
-  QueryResultSolutionConstraints,
-} from '@justify/core';
-import { afterEach, describe, expect, it } from 'vitest';
+import type { Derivation, QueryResultSolution } from '@justify/core';
+import { drvCon, drvLit, drvVar, emptyConstraints } from '@justify/test-utils/builders.ts';
+import { describe, expect, it } from 'vitest';
 
 import { prettySolution } from '../render.ts';
-import { captureStream, restoreStream, setColorSupport } from './helpers.ts';
-
-const originalStdout = captureStream(process.stdout);
-
-function variable(id: string, counter: number): DerivationTerm {
-  return { is: 'var', id, counter };
-}
-
-function literal(id: string): DerivationTerm {
-  return { is: 'lit', id };
-}
-
-function constructor(from: string, tag: string, args: Array<DerivationTerm> = []): DerivationTerm {
-  return { is: 'con', from, tag, args };
-}
-
-function emptyConstraints(): QueryResultSolutionConstraints {
-  return { neq: [], not_con: [] };
-}
+import { setColorSupport } from './helpers.ts';
 
 function renderPretty(solutionValue: QueryResultSolution): string {
   return stripVTControlCharacters(prettySolution(solutionValue)).trimEnd();
 }
 
-afterEach(() => {
-  restoreStream(process.stdout, originalStdout);
-});
-
-describe('prettySolution bindings and styling', () => {
+describe('prettySolution bindings', () => {
   it('should render variable bindings including variables, literals, and multi-arg constructors', () => {
     const solution: QueryResultSolution = {
       variables: {
-        x: variable('x', 0),
-        l: literal('y'),
-        t: constructor('type', 'arrow', [constructor('type', 'unit'), constructor('type', 'unit')]),
+        x: drvVar('x', 0),
+        l: drvLit('y'),
+        t: drvCon('arrow', [drvCon('unit', [], 'type'), drvCon('unit', [], 'type')], 'type'),
       },
       constraints: emptyConstraints(),
     };
 
     const output = renderPretty(solution);
 
-    expect(output).toBe(
-      ['Bindings', '  x = x@0', '  l = !y', '  t = arrow(unit(), unit())'].join('\n'),
-    );
-  });
-
-  it('should style literal terms as yellow when stdout supports color', () => {
-    setColorSupport(process.stdout, true);
-    const solution: QueryResultSolution = {
-      variables: { k: literal('x') },
-      constraints: emptyConstraints(),
-    };
-
-    const output = prettySolution(solution);
-
-    expect(output).toBe('Bindings\n  k = \u001B[33m!x\u001B[39m\n');
+    expect(output).toMatchInlineSnapshot(`
+      "Bindings
+        x = x@0
+        l = !y
+        t = arrow(unit(), unit())"
+    `);
   });
 
   it('should hide all headings when bindings, constraints, and derivation are absent', () => {
@@ -78,15 +43,65 @@ describe('prettySolution bindings and styling', () => {
   });
 });
 
+describe('prettySolution styling', () => {
+  it('should style literal terms as yellow when stdout supports color', () => {
+    setColorSupport(process.stdout, true);
+    const solution: QueryResultSolution = {
+      variables: { k: drvLit('x') },
+      constraints: emptyConstraints(),
+    };
+
+    const output = prettySolution(solution);
+
+    expect(output).toBe('Bindings\n  k = \u001B[33m!x\u001B[39m\n');
+  });
+
+  it('should style variable, constructor, separator, rule, relation, and derivation tokens when stdout supports color', () => {
+    setColorSupport(process.stdout, true);
+    const solution: QueryResultSolution = {
+      variables: {
+        t: drvCon('pair', [drvVar('a', 1), drvLit('b')], 'prod'),
+      },
+      constraints: emptyConstraints(),
+      derivation: {
+        rule: 'outer',
+        relation: 'rel',
+        args: [drvVar('a', 1)],
+        premises: [
+          {
+            rule: 'inner',
+            relation: 'sub',
+            args: [drvLit('b')],
+            premises: [],
+          },
+        ],
+      },
+    };
+
+    const output = prettySolution(solution);
+
+    expect(output).toBe(
+      [
+        'Bindings',
+        '  t = \u001B[34mpair\u001B[39m(\u001B[35ma@1\u001B[39m\u001B[1m, \u001B[22m\u001B[33m!b\u001B[39m)',
+        'Derivation',
+        '[\u001B[32mouter\u001B[39m] \u001B[36mrel\u001B[39m(\u001B[35ma@1\u001B[39m)',
+        '\u001B[90m│ \u001B[39m[\u001B[32minner\u001B[39m] \u001B[36msub\u001B[39m(\u001B[33m!b\u001B[39m)',
+        '',
+      ].join('\n'),
+    );
+  });
+});
+
 describe('prettySolution constraints', () => {
-  it.each([
+  it.for([
     {
       label: 'one line per not_con constraint under a single Constraints heading',
       constraints: {
         neq: [],
         not_con: [
-          { from: 'bool', tag: 'true', term: variable('a', 1) },
-          { from: 'bool', tag: 'false', term: constructor('list', 'cons', [variable('b', 2)]) },
+          { from: 'bool', tag: 'true', term: drvVar('a', 1) },
+          { from: 'bool', tag: 'false', term: drvCon('cons', [drvVar('b', 2)], 'list') },
         ],
       },
       expected: [
@@ -97,14 +112,14 @@ describe('prettySolution constraints', () => {
     },
     {
       label: 'the Constraints heading when only neq constraints exist',
-      constraints: { neq: [{ a: variable('a', 1), b: literal('k') }], not_con: [] },
+      constraints: { neq: [{ a: drvVar('a', 1), b: drvLit('k') }], not_con: [] },
       expected: 'Constraints\n  a@1 =/= !k',
     },
     {
       label: 'both neq and not_con lines under one Constraints heading',
       constraints: {
-        neq: [{ a: variable('a', 1), b: constructor('nat', 'zero') }],
-        not_con: [{ from: 'bool', tag: 'true', term: variable('b', 2) }],
+        neq: [{ a: drvVar('a', 1), b: drvCon('zero', [], 'nat') }],
+        not_con: [{ from: 'bool', tag: 'true', term: drvVar('b', 2) }],
       },
       expected: 'Constraints\n  a@1 =/= zero()\n  b@2 is not the constructor bool/true',
     },
@@ -122,7 +137,7 @@ describe('prettySolution derivations', () => {
     const leaf: Derivation = {
       rule: 'base',
       relation: 'equal',
-      args: [constructor('number', 'zero'), constructor('number', 'zero')],
+      args: [drvCon('zero', [], 'number'), drvCon('zero', [], 'number')],
       premises: [],
     };
     const solution: QueryResultSolution = {
@@ -131,32 +146,30 @@ describe('prettySolution derivations', () => {
       derivation: {
         rule: 'pair',
         relation: 'both',
-        args: [literal('n'), literal('m')],
+        args: [drvLit('n'), drvLit('m')],
         premises: [
           {
             rule: 'ind',
             relation: 'equal',
             args: [
-              constructor('number', 'succ', [constructor('number', 'zero')]),
-              constructor('number', 'succ', [constructor('number', 'zero')]),
+              drvCon('succ', [drvCon('zero', [], 'number')], 'number'),
+              drvCon('succ', [drvCon('zero', [], 'number')], 'number'),
             ],
             premises: [leaf],
           },
-          { rule: 'right', relation: 'ok', args: [literal('m')], premises: [] },
+          { rule: 'right', relation: 'ok', args: [drvLit('m')], premises: [] },
         ],
       },
     };
 
     const output = renderPretty(solution);
 
-    expect(output).toBe(
-      [
-        'Derivation',
-        '[pair] both(!n, !m)',
-        '│ [ind] equal(succ(zero()), succ(zero()))',
-        '│ │ [base] equal(zero(), zero())',
-        '│ [right] ok(!m)',
-      ].join('\n'),
-    );
+    expect(output).toMatchInlineSnapshot(`
+      "Derivation
+      [pair] both(!n, !m)
+      │ [ind] equal(succ(zero()), succ(zero()))
+      │ │ [base] equal(zero(), zero())
+      │ [right] ok(!m)"
+    `);
   });
 });

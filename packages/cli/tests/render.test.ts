@@ -2,8 +2,8 @@ import process from 'node:process';
 import { stripVTControlCharacters } from 'node:util';
 
 import { fc, it } from '@fast-check/vitest';
-import type { Diagnostic } from '@justify/core';
-import { afterEach, describe, expect, vi } from 'vitest';
+import { makeDiagnostic } from '@justify/test-utils/builders.ts';
+import { describe, expect, vi } from 'vitest';
 
 import {
   renderDiagnostic,
@@ -11,25 +11,7 @@ import {
   renderUsageError,
   reportDiagnostics,
 } from '../render.ts';
-import { captureStream, restoreStream, setColorSupport } from './helpers.ts';
-
-const originalStderr = captureStream(process.stderr);
-
-function makeDiagnostic(overrides: Partial<Diagnostic>): Diagnostic {
-  return {
-    source: 'default.json',
-    origin: 'validator',
-    message: [],
-    hints: [],
-    relatedLocations: [],
-    ...overrides,
-  };
-}
-
-afterEach(() => {
-  restoreStream(process.stderr, originalStderr);
-  vi.restoreAllMocks();
-});
+import { setColorSupport } from './helpers.ts';
 
 describe('renderDiagnostic', () => {
   it('should render source, rich message, related locations, and hints', () => {
@@ -53,15 +35,13 @@ describe('renderDiagnostic', () => {
 
     const output = stripVTControlCharacters(renderDiagnostic(diagnostic));
 
-    expect(output).toBe(
-      [
-        'nat/system.json: Expected number, got bool',
-        '  at /relations/equal/0',
-        '  in lines 3-7',
-        '  Declare bool under syntax.',
-        '  Check typo.',
-      ].join('\n'),
-    );
+    expect(output).toMatchInlineSnapshot(`
+      "nat/system.json: Expected number, got bool
+        at /relations/equal/0
+        in lines 3-7
+        Declare bool under syntax.
+        Check typo."
+    `);
   });
 
   it('should render only the header line when locations and hints are empty', () => {
@@ -77,7 +57,7 @@ describe('renderDiagnostic', () => {
 });
 
 describe('renderDiagnostic styling and properties', () => {
-  it('should apply ANSI styles to source, highlights, paths, and line numbers', () => {
+  it('should apply ANSI styles to source, highlights, paths, line numbers, and hints', () => {
     setColorSupport(process.stderr, true);
     const diagnostic = makeDiagnostic({
       source: 'sys.json',
@@ -85,6 +65,15 @@ describe('renderDiagnostic styling and properties', () => {
       relatedLocations: [
         { label: 'at', location: { is: 'path', path: ['a', 'b'] } },
         { label: 'in', location: { is: 'line-span', start: 2, end: 5 } },
+      ],
+      hints: [
+        [
+          'Use ',
+          { style: 'correct', text: 'nat' },
+          ' instead of ',
+          { style: 'error', text: 'bool' },
+          '.',
+        ],
       ],
     });
 
@@ -95,12 +84,13 @@ describe('renderDiagnostic styling and properties', () => {
         '\u001B[33msys.json\u001B[39m: \u001B[1m\u001B[32mnat\u001B[39m\u001B[22m vs \u001B[1m\u001B[31mbool\u001B[39m\u001B[22m',
         '  at \u001B[33m/a/b\u001B[39m',
         '  in lines \u001B[33m2\u001B[39m-\u001B[33m5\u001B[39m',
+        '  Use \u001B[1m\u001B[32mnat\u001B[39m\u001B[22m instead of \u001B[1m\u001B[31mbool\u001B[39m\u001B[22m.',
       ].join('\n'),
     );
   });
 
   it.prop([fc.string(), fc.array(fc.string()), fc.nat(), fc.nat()])(
-    'should preserve source, message fragments, and line span numbers',
+    'should preserve plain text and match stripped color output with color-off output',
     (source, messageParts, start, end) => {
       const diagnostic = makeDiagnostic({
         source,
@@ -108,12 +98,15 @@ describe('renderDiagnostic styling and properties', () => {
         relatedLocations: [{ label: 'at', location: { is: 'line-span', start, end } }],
       });
 
-      const output = stripVTControlCharacters(renderDiagnostic(diagnostic));
-      const expected = stripVTControlCharacters(
-        `${source}: ${messageParts.join('')}\n  at lines ${start}-${end}`,
-      );
+      setColorSupport(process.stderr, true);
+      const colored = renderDiagnostic(diagnostic);
+      setColorSupport(process.stderr, false);
+      const plain = renderDiagnostic(diagnostic);
 
-      expect(output).toBe(expected);
+      expect(stripVTControlCharacters(colored)).toBe(plain);
+      expect(plain).toContain(source);
+      expect(plain).toContain(messageParts.join(''));
+      expect(plain).toContain(`lines ${start}-${end}`);
     },
   );
 });
@@ -156,12 +149,17 @@ describe('renderUsageError', () => {
   });
 
   it.prop([fc.string(), fc.string()])(
-    'should always include the message and justify usage prefix',
+    'should preserve message, include Usage: justify, and match when color is stripped',
     (message, usage) => {
-      const output = stripVTControlCharacters(renderUsageError(message, usage));
-      const expected = stripVTControlCharacters(`${message}\nUsage: justify ${usage}`);
+      setColorSupport(process.stderr, true);
+      const colored = renderUsageError(message, usage);
+      setColorSupport(process.stderr, false);
+      const plain = renderUsageError(message, usage);
 
-      expect(output).toBe(expected);
+      expect(stripVTControlCharacters(colored)).toBe(plain);
+      expect(plain).toContain('Usage: justify ');
+      expect(plain).toContain(message);
+      expect(plain).toContain(usage);
     },
   );
 });
@@ -183,7 +181,7 @@ describe('renderReadError', () => {
   });
 
   it('should handle null and undefined errors without throwing', () => {
-    // Function renderReadError uses error?.toString(), so null currently formats as 'fatal error: undefined'.
+    // Suspected bug: renderReadError uses error?.toString(), so null formats as 'fatal error: undefined'.
     const nullOutput = stripVTControlCharacters(renderReadError('a.json', null));
     // Read an absent property to pass an undefined value without triggering unicorn/no-useless-undefined.
     const emptyRecord = {} as { reason: unknown };

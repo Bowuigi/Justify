@@ -1,20 +1,18 @@
-import { describe, expect, it } from 'vitest';
+import { drvVar, emptyConstraints, makeQuery, makeSystem } from '@justify/test-utils/builders.ts';
+import { describe, expect } from 'vitest';
 
-import { enoentMessage, natQueryEqual, natSystem, runCli, useTempDir } from './helpers.ts';
-
-const temp = useTempDir('justify-cli-validate-');
-
-const parseCases = [
-  { label: 'system only', badSys: true, badTarget: false },
-  { label: 'target only', badSys: false, badTarget: true },
-  { label: 'both files', badSys: true, badTarget: true },
-] as const;
+import { cliIt as it, enoentMessage, natQueryEqual, natSystem, runCli } from './helpers.ts';
 
 type ValidTarget = { path: string } | { json: string };
 
-async function resolveTarget(validTarget: ValidTarget): Promise<string> {
-  if ('path' in validTarget) return validTarget.path;
-  const target = await temp.write('valid-target.json', validTarget.json);
+async function resolveTarget(
+  validTarget: ValidTarget,
+  tempDir: { write: (name: string, content: string) => Promise<string> },
+): Promise<string> {
+  if ('path' in validTarget) {
+    return validTarget.path;
+  }
+  const target = await tempDir.write('valid-target.json', validTarget.json);
   return target;
 }
 
@@ -24,20 +22,14 @@ const twoFileCommands: ReadonlyArray<{
   validTarget: ValidTarget;
   invalidName: string;
   invalidBody: unknown;
-  expectedSemantic?: string;
+  expectedSemantic: string;
 }> = [
   {
     format: 'query',
     usage: 'validate query <system-file> <query-file>',
     validTarget: { path: natQueryEqual },
     invalidName: 'unknown-rel.json',
-    invalidBody: {
-      variables: {},
-      literals: {},
-      max_results: 1,
-      relation: 'nonexistent',
-      args: [],
-    },
+    invalidBody: makeQuery({ relation: 'nonexistent' }),
     expectedSemantic: 'nonexistent',
   },
   {
@@ -49,16 +41,17 @@ const twoFileCommands: ReadonlyArray<{
       count: 1,
       solutions: [
         {
-          variables: { 'bad id!': { is: 'var', id: 'x', counter: 0 } },
-          constraints: { neq: [], not_con: [] },
+          variables: { 'bad id!': drvVar('x', 0) },
+          constraints: emptyConstraints(),
         },
       ],
     },
+    expectedSemantic: 'bad id!',
   },
 ];
 
 describe('CLI subcommand dispatch', () => {
-  it.each([
+  it.for([
     {
       label: 'no subcommand is given',
       args: [],
@@ -84,7 +77,7 @@ describe('CLI subcommand dispatch', () => {
   ])('should fail with usage error when $label', async ({ args, stderr }) => {
     const run = await runCli(args);
 
-    expect([run.exitCode, run.stdout, run.stderr]).toEqual([1, '', stderr]);
+    expect(run).toFailWithUsageError(stderr);
   });
 });
 
@@ -92,103 +85,138 @@ describe('CLI validate system', () => {
   it('should succeed and print All good! for a valid system file', async () => {
     const run = await runCli(['validate', 'system', natSystem]);
 
-    expect([run.exitCode, run.stdout, run.stderr]).toEqual([0, 'All good!', '']);
+    expect(run).toSucceedWithStdout('All good!\n');
   });
 
-  it('should fail with usage error when given wrong number of arguments', async () => {
-    const run = await runCli(['validate', 'system']);
+  it.for([
+    { label: 'too few arguments', args: ['validate', 'system'] },
+    { label: 'too many arguments', args: ['validate', 'system', natSystem, 'extra'] },
+  ])('should fail with usage error when given $label', async ({ args }) => {
+    const run = await runCli(args);
 
-    expect([run.exitCode, run.stdout, run.stderr]).toEqual([
-      1,
-      '',
+    expect(run).toFailWithUsageError(
       'Wrong number of arguments.\nUsage: justify validate system <file>',
-    ]);
+    );
   });
 
-  it('should fail with read error when the system file does not exist', async () => {
-    const missing = temp.path('missing.json');
+  it('should fail with read error when the system file does not exist', async ({ tempDir }) => {
+    const missing = tempDir.path('missing.json');
 
     const run = await runCli(['validate', 'system', missing]);
 
-    expect([run.exitCode, run.stdout, run.stderr]).toEqual([1, '', enoentMessage(missing)]);
+    expect(run).toFailWithStderr(`${enoentMessage(missing)}\n`);
   });
 
-  it('should fail with diagnostics for invalid JSON content', async () => {
-    const invalid = await temp.write('invalid.json', '{not json');
+  it('should fail with diagnostics for invalid JSON content', async ({ tempDir }) => {
+    const invalid = await tempDir.write('invalid.json', '{not json');
 
     const run = await runCli(['validate', 'system', invalid]);
 
-    expect([run.exitCode, run.stdout]).toEqual([1, '']);
-    expect(run.stderr).toContain(invalid);
+    expect(run).toFailWithStderr(invalid);
+  });
+
+  it('should fail with semantic diagnostics for an invalid system', async ({ tempDir }) => {
+    const badSystem = makeSystem({
+      relations: {
+        bad: {
+          description: 'Uses missing sort',
+          arguments: [{ id: 'x', from: 'missing_sort', tex: 'x' }],
+          fixity: 'none',
+          tex_parts: [],
+          rules: [],
+        },
+      },
+    });
+    const invalid = await tempDir.write('bad-system.json', JSON.stringify(badSystem));
+
+    const run = await runCli(['validate', 'system', invalid]);
+
+    expect(run).toFailWithStderr('missing_sort');
   });
 });
 
 describe.each(twoFileCommands)('CLI validate $format inputs', ({ format, usage, validTarget }) => {
-  it('should succeed and print All good! for valid inputs', async () => {
-    const target = await resolveTarget(validTarget);
+  it('should succeed and print All good! for valid inputs', async ({ tempDir }) => {
+    const target = await resolveTarget(validTarget, tempDir);
 
     const run = await runCli(['validate', format, natSystem, target]);
 
-    expect([run.exitCode, run.stdout, run.stderr]).toEqual([0, 'All good!', '']);
+    expect(run).toSucceedWithStdout('All good!\n');
   });
 
-  it('should fail with usage error when given wrong number of arguments', async () => {
-    const run = await runCli(['validate', format, natSystem]);
+  it.for([
+    { label: 'too few arguments', extra: [] },
+    { label: 'too many arguments', extra: ['target.json', 'extra.json'] },
+  ])('should fail with usage error when given $label', async ({ extra }) => {
+    const run = await runCli(['validate', format, natSystem, ...extra]);
 
-    expect([run.exitCode, run.stdout, run.stderr]).toEqual([
-      1,
-      '',
-      `Wrong number of arguments.\nUsage: justify ${usage}`,
-    ]);
+    expect(run).toFailWithUsageError(`Wrong number of arguments.\nUsage: justify ${usage}`);
   });
 
-  it.each(['system', 'target'] as const)(
-    'should fail with exit code 1 when %s file cannot be read',
-    async which => {
-      const missing = temp.path(`missing-${which}.json`);
-      const target = await resolveTarget(validTarget);
-      const args =
-        which === 'system'
-          ? ['validate', format, missing, target]
-          : ['validate', format, natSystem, missing];
+  it('should fail when the system file cannot be read', async ({ tempDir }) => {
+    const missing = tempDir.path('missing-system.json');
+    const target = await resolveTarget(validTarget, tempDir);
 
-      const run = await runCli(args);
+    const run = await runCli(['validate', format, missing, target]);
 
-      expect([run.exitCode, run.stdout, run.stderr]).toEqual([1, '', enoentMessage(missing)]);
-    },
-  );
+    expect(run).toFailWithStderr(`${enoentMessage(missing)}\n`);
+  });
+
+  it('should fail when the target file cannot be read', async ({ tempDir }) => {
+    const missing = tempDir.path('missing-target.json');
+
+    const run = await runCli(['validate', format, natSystem, missing]);
+
+    expect(run).toFailWithStderr(`${enoentMessage(missing)}\n`);
+  });
+
+  it('should fail and report both files when neither can be read', async ({ tempDir }) => {
+    const missingSys = tempDir.path('missing-system.json');
+    const missingTarget = tempDir.path('missing-target.json');
+
+    const run = await runCli(['validate', format, missingSys, missingTarget]);
+
+    expect(run).toFailWithStderr(enoentMessage(missingSys));
+    expect(run.stderr).toContain(enoentMessage(missingTarget));
+  });
 });
 
 describe.each(twoFileCommands)(
   'CLI validate $format diagnostics',
   ({ format, validTarget, invalidName, invalidBody, expectedSemantic }) => {
-    it.each(parseCases)(
-      'should report parse diagnostics for $label',
-      async ({ badSys, badTarget }) => {
-        const badSystem = await temp.write('bad-sys.json', '{');
-        const badTargetFile = await temp.write('bad-target.json', '{');
-        const goodTarget = await resolveTarget(validTarget);
+    it('should report parse diagnostics for invalid system only', async ({ tempDir }) => {
+      const badSystem = await tempDir.write('bad-sys.json', '{');
+      const goodTarget = await resolveTarget(validTarget, tempDir);
 
-        const run = await runCli([
-          'validate',
-          format,
-          badSys ? badSystem : natSystem,
-          badTarget ? badTargetFile : goodTarget,
-        ]);
+      const run = await runCli(['validate', format, badSystem, goodTarget]);
 
-        expect([run.exitCode, run.stdout]).toEqual([1, '']);
-        if (badSys) expect(run.stderr).toContain(badSystem);
-        if (badTarget) expect(run.stderr).toContain(badTargetFile);
-      },
-    );
+      expect(run).toFailWithStderr(badSystem);
+    });
 
-    it('should report semantic diagnostics for an invalid input', async () => {
-      const badInput = await temp.write(invalidName, JSON.stringify(invalidBody));
+    it('should report parse diagnostics for invalid target only', async ({ tempDir }) => {
+      const badTargetFile = await tempDir.write('bad-target.json', '{');
+
+      const run = await runCli(['validate', format, natSystem, badTargetFile]);
+
+      expect(run).toFailWithStderr(badTargetFile);
+    });
+
+    it('should report parse diagnostics for both invalid files', async ({ tempDir }) => {
+      const badSystem = await tempDir.write('bad-sys.json', '{');
+      const badTargetFile = await tempDir.write('bad-target.json', '{');
+
+      const run = await runCli(['validate', format, badSystem, badTargetFile]);
+
+      expect(run).toFailWithStderr(badSystem);
+      expect(run.stderr).toContain(badTargetFile);
+    });
+
+    it('should report semantic diagnostics for an invalid input', async ({ tempDir }) => {
+      const badInput = await tempDir.write(invalidName, JSON.stringify(invalidBody));
 
       const run = await runCli(['validate', format, natSystem, badInput]);
 
-      expect([run.exitCode, run.stdout]).toEqual([1, '']);
-      expect(run.stderr).toContain(expectedSemantic ?? badInput);
+      expect(run).toFailWithStderr(expectedSemantic);
     });
   },
 );

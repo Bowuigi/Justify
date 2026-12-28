@@ -1,18 +1,25 @@
 import { stderr, stdout } from 'node:process';
 import { stripVTControlCharacters } from 'node:util';
 
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-import { styleErr, styleOut } from '../style.ts';
-import { captureStream, restoreStream, setColorSupport } from './helpers.ts';
+import { styleErr, styleOut, type StyleName } from '../style.ts';
+import { setColorSupport } from './helpers.ts';
 
-const originalStdout = captureStream(stdout);
-const originalStderr = captureStream(stderr);
-
-afterEach(() => {
-  restoreStream(stdout, originalStdout);
-  restoreStream(stderr, originalStderr);
-});
+const allStyles: ReadonlyArray<{ name: StyleName; expected: string }> = [
+  { name: 'success', expected: '\u001B[1m\u001B[32mtext\u001B[39m\u001B[22m' },
+  { name: 'correct', expected: '\u001B[1m\u001B[32mtext\u001B[39m\u001B[22m' },
+  { name: 'error', expected: '\u001B[1m\u001B[31mtext\u001B[39m\u001B[22m' },
+  { name: 'path', expected: '\u001B[33mtext\u001B[39m' },
+  { name: 'lineNumber', expected: '\u001B[33mtext\u001B[39m' },
+  { name: 'variable', expected: '\u001B[35mtext\u001B[39m' },
+  { name: 'literal', expected: '\u001B[33mtext\u001B[39m' },
+  { name: 'constructor', expected: '\u001B[34mtext\u001B[39m' },
+  { name: 'rule', expected: '\u001B[32mtext\u001B[39m' },
+  { name: 'relation', expected: '\u001B[36mtext\u001B[39m' },
+  { name: 'derivation', expected: '\u001B[90mtext\u001B[39m' },
+  { name: 'separator', expected: '\u001B[1mtext\u001B[22m' },
+];
 
 describe('styleOut', () => {
   it('should wrap text in bold green ANSI codes when stdout supports color', () => {
@@ -32,6 +39,15 @@ describe('styleOut', () => {
     const output = styleOut('success', 'All good!');
 
     expect(output).toBe('All good!');
+  });
+
+  it.for(allStyles)('should apply the expected ANSI codes for $name', ({ name, expected }) => {
+    setColorSupport(stdout, true);
+
+    const output = styleOut(name, 'text');
+
+    expect(output).toBe(expected);
+    expect(stripVTControlCharacters(output)).toBe('text');
   });
 });
 
@@ -55,13 +71,12 @@ describe('styleErr', () => {
     expect(output).toBe('Failed');
   });
 
-  it('should apply distinct ANSI codes for correct and error styles when stderr supports color', () => {
+  it.for(allStyles)('should apply the expected ANSI codes for $name', ({ name, expected }) => {
     setColorSupport(stderr, true);
 
-    const correctText = styleErr('correct', 'ok');
-    const errorText = styleErr('error', 'bad');
+    const output = styleErr(name, 'text');
 
-    expect(correctText).toBe('\u001B[1m\u001B[32mok\u001B[39m\u001B[22m');
-    expect(errorText).toBe('\u001B[1m\u001B[31mbad\u001B[39m\u001B[22m');
+    expect(output).toBe(expected);
+    expect(stripVTControlCharacters(output)).toBe('text');
   });
 });

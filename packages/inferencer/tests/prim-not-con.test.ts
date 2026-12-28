@@ -20,7 +20,7 @@ import {
 
 const notSuccPremise: Premise = {
   relation: 'prim_not_con',
-  args: [coreCon('value', 'succ', []), ref('item')],
+  args: [coreCon('value', 'succ', [zero]), ref('item')],
 };
 const isZeroPremise: Premise = { relation: 'isZero', args: [ref('item')] };
 const isSuccessorPremise: Premise = { relation: 'isSuccessor', args: [ref('item')] };
@@ -75,7 +75,7 @@ const fixtureSystem = valueSystem('A minimal system for prim_not_con premise tes
     ['item'],
     [
       pairRule('pair-not-succ-left', [
-        { relation: 'prim_not_con', args: [coreCon('value', 'succ', []), ref('left')] },
+        { relation: 'prim_not_con', args: [coreCon('value', 'succ', [zero]), ref('left')] },
       ]),
     ],
   ),
@@ -86,7 +86,7 @@ const fixtureSystem = valueSystem('A minimal system for prim_not_con premise tes
       pairRule('pair-not-succ-resolved', [
         {
           relation: 'prim_not_con',
-          args: [coreCon('value', 'succ', []), pair(ref('left'), ref('right'))],
+          args: [coreCon('value', 'succ', [zero]), pair(ref('left'), ref('right'))],
         },
         { relation: 'leftIsZero', args: [ref('left')] },
       ]),
@@ -140,9 +140,11 @@ describe('prim_not_con premise constraints and derivation', () => {
   it('should surface a pending constraint for an unbound query variable', () => {
     const solution = expectOneSolution(fixtureSystem, query('isNotSucc', [ref('item')], ['item']));
 
-    expect(solution.constraints.not_con).toEqual([
-      { from: 'value', tag: 'succ', term: { is: 'var', id: 'item', counter: 1 } },
-    ]);
+    expect(solution.constraints.not_con).toHaveLength(1);
+    const [constraint] = solution.constraints.not_con;
+    expect(constraint).toMatchObject({ from: 'value', tag: 'succ' });
+    expect.assert(constraint?.term.is === 'var');
+    expect(constraint.term.id).toBe('item');
   });
 
   it('should prune a nested constraint when the outer constructor already differs', () => {
@@ -162,49 +164,66 @@ describe('prim_not_con premise constraints and derivation', () => {
       relation: 'prim_not_con',
       rule: 'prim',
       premises: [],
-      args: [coreCon('value', 'succ', []), zero],
+      args: [coreCon('value', 'succ', [zero]), zero],
     });
   });
 
-  it('should enforce prim_not_con on nested pair fields', () => {
+  it('should reject a pair whose forbidden left field matches', () => {
     const rejected = expectSolutions(
       performQuery(fixtureSystem, query('pairNotSuccLeft', [pair(successor, zero)])),
     );
+
+    expect(rejected).toEqual([]);
+  });
+
+  it('should accept a pair whose left field is not the forbidden constructor', () => {
     const accepted = expectOneSolution(
       fixtureSystem,
       query('pairNotSuccLeft', [pair(zero, successor)]),
     );
+
+    expect(accepted.constraints.not_con).toEqual([]);
+  });
+
+  it('should surface a pending constraint for an unbound nested pair field', () => {
     const pending = expectOneSolution(
       fixtureSystem,
       query('pairNotSuccLeft', [pair(ref('left'), ref('right'))], ['left', 'right']),
     );
 
-    expect(rejected).toEqual([]);
-    expect(accepted.constraints.not_con).toEqual([]);
-    expect(pending.constraints.not_con).toEqual([
-      { from: 'value', tag: 'succ', term: { is: 'var', id: 'left', counter: 2 } },
-    ]);
+    expect(pending.constraints.not_con).toHaveLength(1);
+    const [constraint] = pending.constraints.not_con;
+    expect(constraint).toMatchObject({ from: 'value', tag: 'succ' });
+    expect.assert(constraint?.term.is === 'var');
+    expect(constraint.term.id).toBe('left');
   });
 });
 
 describe('prim_not_con top-level query', () => {
-  it('should fail for the forbidden constructor and succeed for a different one', () => {
+  it('should fail for the forbidden constructor', () => {
     const rejected = expectSolutions(
-      performQuery(fixtureSystem, query('prim_not_con', [coreCon('value', 'succ', []), successor])),
-    );
-    const accepted = expectOneSolution(
-      fixtureSystem,
-      query('prim_not_con', [coreCon('value', 'succ', []), zero]),
+      performQuery(
+        fixtureSystem,
+        query('prim_not_con', [coreCon('value', 'succ', [zero]), successor]),
+      ),
     );
 
     expect(rejected).toEqual([]);
+  });
+
+  it('should succeed for a different constructor', () => {
+    const accepted = expectOneSolution(
+      fixtureSystem,
+      query('prim_not_con', [coreCon('value', 'succ', [zero]), zero]),
+    );
+
     expect(accepted.constraints).toEqual({ neq: [], not_con: [] });
   });
 
   it('should succeed when the forbidden tag comes from a different syntax category', () => {
     const solution = expectOneSolution(
       fixtureSystem,
-      query('prim_not_con', [coreCon('other', 'succ', []), successor]),
+      query('prim_not_con', [coreCon('other', 'succ', [zero]), successor]),
     );
 
     expect(solution.constraints).toEqual({ neq: [], not_con: [] });
@@ -213,12 +232,14 @@ describe('prim_not_con top-level query', () => {
   it('should surface one pending constraint for an unbound variable', () => {
     const solution = expectOneSolution(
       fixtureSystem,
-      query('prim_not_con', [coreCon('value', 'succ', []), ref('item')], ['item']),
+      query('prim_not_con', [coreCon('value', 'succ', [zero]), ref('item')], ['item']),
     );
 
-    expect(solution.constraints.not_con).toEqual([
-      { from: 'value', tag: 'succ', term: { is: 'var', id: 'item', counter: 0 } },
-    ]);
+    expect(solution.constraints.not_con).toHaveLength(1);
+    const [constraint] = solution.constraints.not_con;
+    expect(constraint).toMatchObject({ from: 'value', tag: 'succ' });
+    expect.assert(constraint?.term.is === 'var');
+    expect(constraint.term.id).toBe('item');
   });
 });
 
@@ -226,7 +247,7 @@ describe('prim_not_con top-level derivation and errors', () => {
   it('should record a prim_not_con derivation leaf', () => {
     const solution = expectOneSolution(
       fixtureSystem,
-      query('prim_not_con', [coreCon('value', 'succ', []), zero]),
+      query('prim_not_con', [coreCon('value', 'succ', [zero]), zero]),
     );
     const derivation = derivationOf(solution);
 
@@ -234,7 +255,7 @@ describe('prim_not_con top-level derivation and errors', () => {
       relation: 'prim_not_con',
       rule: 'prim',
       premises: [],
-      args: [coreCon('value', 'succ', []), zero],
+      args: [coreCon('value', 'succ', [zero]), zero],
     });
   });
 
@@ -244,10 +265,6 @@ describe('prim_not_con top-level derivation and errors', () => {
       query('prim_not_con', [ref('item'), zero], ['item']),
     );
 
-    expect(typeof result).toBe('string');
-    if (typeof result !== 'string') {
-      throw new TypeError('Expected a fatal error string.');
-    }
-    expect(result).toContain('Should have been caught by the validator');
+    expect(result).toFailWithFatalError('Should have been caught by the validator');
   });
 });

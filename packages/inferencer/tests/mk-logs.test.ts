@@ -1,17 +1,32 @@
 import { fc, it } from '@fast-check/vitest';
 import { describe, expect } from 'vitest';
 
-import { conjN, eq, run, toIdempotent, walkLog, wrapLogs, type RuleLog, type Term } from '../mk.ts';
-import { con, lit, litArb, substitution, var_, type VariableTerm } from './helpers.ts';
-
-type Solution = ReturnType<typeof run>[number];
+import {
+  conjN,
+  delay,
+  disjN,
+  eq,
+  run,
+  toIdempotent,
+  walkLog,
+  wrapLogs,
+  type RuleLog,
+  type Term,
+} from '../mk.ts';
+import {
+  con,
+  lit,
+  litArb,
+  resolveTerm,
+  substitution,
+  var_,
+  type Solution,
+  type VariableTerm,
+} from './helpers.ts';
 
 function onlySolution(solutions: Array<Solution>): Solution {
-  const [solution] = solutions;
-  if (solution === undefined) {
-    throw new Error('Expected one solution.');
-  }
-  return solution;
+  expect(solutions).toHaveLength(1);
+  return solutions[0]!;
 }
 
 function buildAcyclicChain(targets: Array<Term | null>): ReturnType<typeof substitution> {
@@ -21,10 +36,18 @@ function buildAcyclicChain(targets: Array<Term | null>): ReturnType<typeof subst
     if (target !== null) {
       entries.push([key, target]);
     } else if (index + 1 < targets.length) {
-      entries.push([key, con('term', 'succ', [var_(`v${index + 1}`, index + 1)])]);
+      entries.push([key, con('value', 'succ', [var_(`v${index + 1}`, index + 1)])]);
     }
   }
   return substitution(entries);
+}
+
+function containsAnyKey(term: Term, keys: Array<VariableTerm>): boolean {
+  if (term.is === 'lit') return false;
+  if (term.is === 'var') {
+    return keys.some(key => key.id === term.id && key.counter === term.counter);
+  }
+  return term.args.some(arg => containsAnyKey(arg, keys));
 }
 
 describe('wrapLogs metadata', () => {
@@ -62,9 +85,7 @@ describe('wrapLogs metadata', () => {
 
     const solution = onlySolution(run(1, wrapped));
     const [log] = solution.log;
-    if (log === undefined) {
-      throw new Error('Expected one rule log.');
-    }
+    expect.assert(log !== undefined, 'Expected one rule log.');
     const resolved = walkLog(log, solution.subst);
 
     expect(resolved.args).toEqual([lit('resolved-value')]);
@@ -91,6 +112,62 @@ describe('wrapLogs isolation', () => {
   });
 });
 
+describe('wrapLogs control flow', () => {
+  it('should return no solutions when the wrapped goal fails', () => {
+    const wrapped = wrapLogs('failing-rule', 'rel', [], eq(lit('a'), lit('b')));
+
+    const solutions = run(1, wrapped);
+
+    expect(solutions).toEqual([]);
+  });
+
+  it('should attach the wrapped rule log to every solution in a disjunction', () => {
+    const x = var_('x', 0);
+    const firstBranch = wrapLogs('branch-a', 'sub', [x], eq(x, lit('a')));
+    const secondBranch = wrapLogs('branch-b', 'sub', [x], eq(x, lit('b')));
+    const wrapped = wrapLogs('outer', 'rel', [x], disjN(firstBranch, secondBranch));
+
+    const solutions = run(2, wrapped);
+
+    expect(solutions).toHaveLength(2);
+    expect(solutions.map(solution => solution.log)).toEqual([
+      [
+        {
+          rule: 'outer',
+          relation: 'rel',
+          args: [x],
+          premises: [{ rule: 'branch-a', relation: 'sub', args: [x], premises: [] }],
+        },
+      ],
+      [
+        {
+          rule: 'outer',
+          relation: 'rel',
+          args: [x],
+          premises: [{ rule: 'branch-b', relation: 'sub', args: [x], premises: [] }],
+        },
+      ],
+    ]);
+  });
+
+  it('should preserve logs when wrapping a delayed goal', () => {
+    const x = var_('x', 0);
+    const wrapped = wrapLogs(
+      'delayed-rule',
+      'rel',
+      [x],
+      delay(state => eq(x, lit('delayed-value'))(state)),
+    );
+
+    const solution = onlySolution(run(1, wrapped));
+
+    expect(solution.log).toEqual([
+      { rule: 'delayed-rule', relation: 'rel', args: [x], premises: [] },
+    ]);
+    expect(resolveTerm(x, solution.subst)).toEqual(lit('delayed-value'));
+  });
+});
+
 describe('walkLog', () => {
   it('should resolve constructors, literals, variables, and nested premises', () => {
     const x = var_('x', 0);
@@ -99,19 +176,19 @@ describe('walkLog', () => {
     const log: RuleLog = {
       rule: 'root-rule',
       relation: 'root-relation',
-      args: [lit('literal-value'), x, con('term', 'pair', [y, lit('nested-literal')])],
+      args: [lit('literal-value'), x, con('value', 'pair', [y, lit('nested-literal')])],
       premises: [
         {
           rule: 'premise-rule',
           relation: 'premise-relation',
-          args: [z, con('term', 'unit', [])],
+          args: [z, con('value', 'zero', [])],
           premises: [],
         },
       ],
     };
     const subst = substitution([
       [x, lit('x-value')],
-      [y, con('term', 'unit', [])],
+      [y, con('value', 'zero', [])],
       [z, lit('z-value')],
     ]);
 
@@ -123,17 +200,33 @@ describe('walkLog', () => {
       args: [
         lit('literal-value'),
         lit('x-value'),
-        con('term', 'pair', [con('term', 'unit', []), lit('nested-literal')]),
+        con('value', 'pair', [con('value', 'zero', []), lit('nested-literal')]),
       ],
       premises: [
         {
           rule: 'premise-rule',
           relation: 'premise-relation',
-          args: [lit('z-value'), con('term', 'unit', [])],
+          args: [lit('z-value'), con('value', 'zero', [])],
           premises: [],
         },
       ],
     });
+  });
+
+  it('should leave unbound variables unchanged', () => {
+    const unbound = var_('u', 0);
+    const bound = var_('b', 1);
+    const log: RuleLog = {
+      rule: 'rule',
+      relation: 'rel',
+      args: [unbound, con('value', 'succ', [unbound]), bound],
+      premises: [],
+    };
+    const subst = substitution([[bound, lit('resolved')]]);
+
+    const resolved = walkLog(log, subst);
+
+    expect(resolved.args).toEqual([unbound, con('value', 'succ', [unbound]), lit('resolved')]);
   });
 });
 
@@ -144,23 +237,27 @@ describe('toIdempotent direct and chained bindings', () => {
 
     const result = toIdempotent(subst);
 
-    expect(result.data).toEqual([{ key: x, value: lit('value') }]);
+    expect(result.lastKey(key => key.id === x.id && key.counter === x.counter)).toEqual(
+      lit('value'),
+    );
   });
 
   it('should resolve a binding nested in a constructor', () => {
     const x = var_('x', 0);
     const y = var_('y', 1);
     const subst = substitution([
-      [x, con('term', 'pair', [y])],
+      [x, con('value', 'succ', [y])],
       [y, lit('nested-value')],
     ]);
 
     const result = toIdempotent(subst);
 
-    expect(result.data).toEqual([
-      { key: x, value: con('term', 'pair', [lit('nested-value')]) },
-      { key: y, value: lit('nested-value') },
-    ]);
+    expect(result.lastKey(key => key.id === x.id && key.counter === x.counter)).toEqual(
+      con('value', 'succ', [lit('nested-value')]),
+    );
+    expect(result.lastKey(key => key.id === y.id && key.counter === y.counter)).toEqual(
+      lit('nested-value'),
+    );
   });
 
   it('should resolve a chain of bindings', () => {
@@ -175,23 +272,40 @@ describe('toIdempotent direct and chained bindings', () => {
 
     const result = toIdempotent(subst);
 
-    expect(result.data).toEqual([
-      { key: x, value: lit('chained-value') },
-      { key: y, value: lit('chained-value') },
-      { key: z, value: lit('chained-value') },
-    ]);
+    for (const variable of [x, y, z]) {
+      expect(
+        result.lastKey(key => key.id === variable.id && key.counter === variable.counter),
+      ).toEqual(lit('chained-value'));
+    }
   });
 });
 
 describe('toIdempotent properties', () => {
   it.prop([
-    fc.array(fc.oneof(litArb, fc.constant<Term | null>(null)), { minLength: 1, maxLength: 5 }),
-  ])('should not change when applied a second time to an acyclic chain', targets => {
+    fc.array(fc.oneof(litArb, fc.constant<Term | null>(null)), { minLength: 1, size: '-1' }),
+  ])('should not change resolved bindings when applied a second time', targets => {
     const subst = buildAcyclicChain(targets);
 
     const once = toIdempotent(subst);
     const twice = toIdempotent(once);
 
-    expect(twice.data).toEqual(once.data);
+    for (const [index] of targets.entries()) {
+      const key = var_(`v${index}`, index);
+      expect(resolveTerm(key, twice)).toEqual(resolveTerm(key, once));
+    }
+  });
+
+  it.prop([
+    fc.array(fc.oneof(litArb, fc.constant<Term | null>(null)), { minLength: 1, size: '-1' }),
+  ])('should preserve resolution and eliminate bound keys from values', targets => {
+    const subst = buildAcyclicChain(targets);
+
+    const idempotent = toIdempotent(subst);
+    const boundKeys = idempotent.data.map(entry => entry.key);
+
+    for (const entry of idempotent.data) {
+      expect(resolveTerm(entry.key, idempotent)).toEqual(resolveTerm(entry.key, subst));
+      expect(containsAnyKey(entry.value, boundKeys)).toBe(false);
+    }
   });
 });

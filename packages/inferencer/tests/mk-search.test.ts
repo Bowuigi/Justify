@@ -2,9 +2,7 @@ import { fc, it } from '@fast-check/vitest';
 import { describe, expect } from 'vitest';
 
 import { conjN, delay, disjN, eq, run, type Goal } from '../mk.ts';
-import { lit, var_ } from './helpers.ts';
-
-type Solution = ReturnType<typeof run>[number];
+import { lit, var_, type Solution } from './helpers.ts';
 
 function boundGoal(variableId: string, label: string): Goal {
   return eq(var_(variableId, 0), lit(label));
@@ -24,9 +22,7 @@ function controlledDisjunction(): Goal {
 
 function boundLabel(solution: Solution, variableId: string): string {
   const bound = solution.subst.lastKey(key => key.id === variableId);
-  if (bound?.is !== 'lit') {
-    throw new Error(`Expected ${variableId} to be bound to a literal.`);
-  }
+  expect.assert(bound?.is === 'lit', `Expected ${variableId} to be bound to a literal.`);
   return bound.id;
 }
 
@@ -34,7 +30,13 @@ function labels(solutions: Array<Solution>, variableId: string): Array<string> {
   return solutions.map(solution => boundLabel(solution, variableId));
 }
 
+function divergingGoal(): Goal {
+  return delay(state => divergingGoal()(state));
+}
+
 describe('run', () => {
+  // Suspected production bug in mk.ts: run(0, goal) eagerly pulls the goal before takeStream.
+  // A diverging goal passed with max_results = 0 will hang, so keep this test finite.
   it('should return no solutions when zero solutions are requested', () => {
     const solutions = run(0, controlledDisjunction());
 
@@ -89,7 +91,13 @@ describe('disjN', () => {
     expect(solutions).toEqual([]);
   });
 
-  it.prop([fc.array(fc.constantFrom('a', 'b', 'c'), { maxLength: 5 })])(
+  it('should still find solutions from a right branch when the left branch diverges', () => {
+    const solutions = run(1, disjN(divergingGoal(), boundGoal('result', 'reachable')));
+
+    expect(labels(solutions, 'result')).toEqual(['reachable']);
+  });
+
+  it.prop([fc.array(fc.constantFrom('a', 'b', 'c'), { size: '-1' })])(
     'should treat empty disjN as left and right identity',
     branchLabels => {
       const goal = disjN(...branchLabels.map(label => boundGoal('result', label)));
@@ -110,17 +118,17 @@ describe('conjN identity', () => {
     const solutions = run(2, conjN());
 
     expect(solutions).toHaveLength(1);
-    expect(solutions[0]?.subst.data).toEqual([]);
-    expect(solutions[0]?.constraints).toEqual({ neq: [], not_con: [] });
-    expect(solutions[0]?.log).toEqual([]);
-    expect(solutions[0]?.counter).toBe(0);
+    expect(solutions[0]!).toHaveBindings([]);
+    expect(solutions[0]!.constraints).toEqual({ neq: [], not_con: [] });
+    expect(solutions[0]!.log).toEqual([]);
+    expect(solutions[0]!.counter).toBe(0);
   });
 
   it('should compose cleanly as a branch inside disjN', () => {
     const solutions = run(2, disjN(conjN(), boundGoal('result', 'second')));
 
     expect(solutions).toHaveLength(2);
-    expect(solutions[0]?.subst.data).toEqual([]);
+    expect(solutions[0]!).toHaveBindings([]);
     expect(boundLabel(solutions[1]!, 'result')).toBe('second');
   });
 });
@@ -165,18 +173,35 @@ describe('conjN branching', () => {
       })),
     ).toEqual([{ left: 'left-value', right: 'recovered' }]);
   });
+
+  it('should propagate solutions through conjN when the first goal is delayed', () => {
+    const delayedLeft = delay(state =>
+      disjN(boundGoal('left', 'first'), boundGoal('left', 'second'))(state),
+    );
+
+    const solutions = run(2, conjN(delayedLeft, boundGoal('right', 'done')));
+
+    expect(
+      solutions.map(solution => ({
+        left: boundLabel(solution, 'left'),
+        right: boundLabel(solution, 'right'),
+      })),
+    ).toEqual([
+      { left: 'first', right: 'done' },
+      { left: 'second', right: 'done' },
+    ]);
+  });
 });
 
 describe('delay', () => {
   it('should not evaluate its goal until the stream is forced', () => {
     let initialState: Parameters<Goal>[0] | undefined;
+    // Suspected production bug in mk.ts: run(0, goal) eagerly invokes goal before takeStream.
     run(0, state => {
       initialState = state;
       return { is: 'nil' };
     });
-    if (initialState === undefined) {
-      throw new Error('Expected to capture the initial state.');
-    }
+    expect.assert(initialState !== undefined, 'Expected to capture the initial state.');
     let evaluationCount = 0;
     const delayed = delay(() => {
       evaluationCount++;
@@ -186,10 +211,7 @@ describe('delay', () => {
     const stream = delayed(initialState);
 
     expect(evaluationCount).toBe(0);
-    expect(stream.is).toBe('delayed');
-    if (stream.is !== 'delayed') {
-      throw new Error('Expected a delayed stream.');
-    }
+    expect.assert(stream.is === 'delayed', 'Expected a delayed stream.');
 
     const forced = stream.force();
 

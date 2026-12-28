@@ -9,6 +9,7 @@ import {
   fromArb,
   groundTermArb,
   lit,
+  resolveTerm,
   termArb,
   var_,
   varArb,
@@ -39,6 +40,15 @@ describe('convertTermWithPool', () => {
     expect(term).toBe(pooledVariable);
   });
 
+  it('should prefer a literal over a pooled variable with the same name', () => {
+    const pooledVariable = var_('x', 0);
+    const pool: VarPool = { x: pooledVariable };
+
+    const term = convertTermWithPool({ is: 'ref', to: 'x' }, pool, ['x']);
+
+    expect(term).toEqual({ is: 'lit', id: 'x' });
+  });
+
   it('should throw UnboundIdentifierError with available names for an unbound reference', () => {
     const pool: VarPool = { x: var_('x', 0) };
 
@@ -63,14 +73,14 @@ describe('convertTermWithPool constructors', () => {
     const pool: VarPool = { x: pooledVariable };
     const sterm: STerm = {
       is: 'con',
-      from: 'term',
+      from: 'value',
       tag: 'pair',
       args: [
         { is: 'ref', to: 'x' },
         {
           is: 'con',
-          from: 'term',
-          tag: 'unit',
+          from: 'value',
+          tag: 'pair',
           args: [
             { is: 'ref', to: 'x' },
             { is: 'ref', to: 'var' },
@@ -83,14 +93,14 @@ describe('convertTermWithPool constructors', () => {
 
     expect(term).toEqual({
       is: 'con',
-      from: 'term',
+      from: 'value',
       tag: 'pair',
       args: [
         pooledVariable,
         {
           is: 'con',
-          from: 'term',
-          tag: 'unit',
+          from: 'value',
+          tag: 'pair',
           args: [pooledVariable, { is: 'lit', id: 'var' }],
         },
       ],
@@ -106,27 +116,27 @@ describe('eq unification', () => {
     const solutions = run(1, eq(x, y));
 
     expect(solutions).toHaveLength(1);
-    expect(solutions[0]?.subst.data).toEqual([{ key: x, value: y }]);
+    expect(solutions[0]!).toHaveBindings([[x, y]]);
   });
 
   it('should unify variables inside nested constructors', () => {
     const x = var_('x', 0);
     const y = var_('y', 1);
-    const left = con('term', 'pair', [x, con('term', 'succ', [y])]);
-    const right = con('term', 'pair', [lit('first'), con('term', 'succ', [lit('second')])]);
+    const left = con('value', 'pair', [x, con('value', 'succ', [y])]);
+    const right = con('value', 'pair', [lit('first'), con('value', 'succ', [lit('second')])]);
 
     const solutions = run(1, eq(left, right));
 
     expect(solutions).toHaveLength(1);
-    expect(solutions[0]?.subst.data).toEqual([
-      { key: x, value: lit('first') },
-      { key: y, value: lit('second') },
+    expect(solutions[0]!).toHaveBindings([
+      [x, lit('first')],
+      [y, lit('second')],
     ]);
   });
 
   it('should stop unifying remaining arguments after an earlier argument fails', () => {
-    const left = con('term', 'pair', [lit('a'), var_('x', 0)]);
-    const right = con('term', 'pair', [lit('b'), var_('y', 1)]);
+    const left = con('value', 'pair', [lit('a'), var_('x', 0)]);
+    const right = con('value', 'pair', [lit('b'), var_('y', 1)]);
 
     const solutions = run(1, eq(left, right));
 
@@ -142,8 +152,8 @@ describe('eq failures and occurs check', () => {
   });
 
   it('should fail for constructors with different tags', () => {
-    const left = con('term', 'unit', []);
-    const right = con('term', 'pair', []);
+    const left = con('value', 'unit', []);
+    const right = con('value', 'zero', []);
 
     const solutions = run(1, eq(left, right));
 
@@ -162,9 +172,19 @@ describe('eq failures and occurs check', () => {
   it('should fail for an indirect nested recursive binding', () => {
     const x = var_('x', 0);
     const y = var_('y', 1);
-    const recursive = con('term', 'succ', [con('term', 'succ', [x])]);
+    const recursive = con('value', 'succ', [con('value', 'succ', [x])]);
 
     const solutions = run(1, conjN(eq(x, y), eq(y, recursive)));
+
+    expect(solutions).toEqual([]);
+  });
+
+  it('should fail for a multi-hop indirect occurs-check cycle', () => {
+    const x = var_('x', 0);
+    const y = var_('y', 1);
+    const z = var_('z', 2);
+
+    const solutions = run(1, conjN(eq(x, y), eq(y, z), eq(z, con('value', 'succ', [x]))));
 
     expect(solutions).toEqual([]);
   });
@@ -175,23 +195,42 @@ describe('eq properties', () => {
     const solutions = run(1, eq(term, term));
 
     expect(solutions).toHaveLength(1);
-    expect(solutions[0]?.subst.data).toEqual([]);
+    expect(solutions[0]!).toHaveBindings([]);
   });
+
+  it.prop([termArb, termArb])(
+    'should satisfy soundness whenever unification succeeds',
+    (left, right) => {
+      const solutions = run(1, eq(left, right));
+
+      for (const solution of solutions) {
+        expect(resolveTerm(left, solution.subst)).toEqual(resolveTerm(right, solution.subst));
+      }
+    },
+  );
 
   it.prop([termArb, termArb])('should satisfy symmetry of unifiability', (left, right) => {
     const forward = run(1, eq(left, right));
     const backward = run(1, eq(right, left));
 
     expect(forward.length).toBe(backward.length);
+    if (forward.length === 1) {
+      expect(resolveTerm(left, forward[0]!.subst)).toEqual(resolveTerm(right, forward[0]!.subst));
+      expect(resolveTerm(left, backward[0]!.subst)).toEqual(resolveTerm(right, backward[0]!.subst));
+    }
   });
 
   it.prop([termArb, termArb])(
-    'should satisfy idempotence without adding extra bindings',
+    'should satisfy idempotence without changing resolved terms',
     (left, right) => {
       const once = run(1, eq(left, right));
       const twice = run(1, conjN(eq(left, right), eq(left, right)));
 
-      expect(twice.map(sol => sol.subst.data)).toEqual(once.map(sol => sol.subst.data));
+      expect(twice.length).toBe(once.length);
+      if (once.length === 1) {
+        expect(resolveTerm(left, twice[0]!.subst)).toEqual(resolveTerm(left, once[0]!.subst));
+        expect(resolveTerm(right, twice[0]!.subst)).toEqual(resolveTerm(right, once[0]!.subst));
+      }
     },
   );
 
@@ -231,9 +270,11 @@ describe('fresh', () => {
       }),
     );
 
-    expect(outerPool.x).toEqual(var_('x', 0));
-    expect(innerPool.x).toEqual(var_('x', 1));
-    expect(solutions[0]?.subst.data).toEqual([{ key: outerPool.x!, value: innerPool.x! }]);
+    expect.assert(outerPool.x !== undefined && innerPool.x !== undefined);
+    expect(outerPool.x.id).toBe('x');
+    expect(innerPool.x.id).toBe('x');
+    expect(outerPool.x.counter).not.toBe(innerPool.x.counter);
+    expect(solutions[0]!).toHaveBindings([[outerPool.x, innerPool.x]]);
   });
 
   it.prop([fc.uniqueArray(fc.constantFrom('a', 'b', 'c', 'd', 'e'))])(
@@ -249,7 +290,7 @@ describe('fresh', () => {
         }),
       );
 
-      expect(solutions[0]?.counter).toBe(ids.length);
+      expect(solutions[0]!.counter).toBe(ids.length);
       expect(ids.map(id => capturedPool[id])).toEqual(ids.map((id, index) => var_(id, index)));
     },
   );

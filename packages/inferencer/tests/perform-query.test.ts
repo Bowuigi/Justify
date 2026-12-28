@@ -105,12 +105,22 @@ describe('performQuery result boundary', () => {
     expect(solutions[0]?.variables).toEqual({ item: successorValue });
   });
 
+  it('should match a positive literal query', () => {
+    const solutions = expectSolutions(
+      performQuery(fixtureSystem, query('label', [ref('yes')], [], { literals: { yes: 'yes' } })),
+    );
+
+    expect(solutions).toHaveLength(1);
+    expect(solutions[0]!.variables).toEqual({});
+    expect(derivationOf(solutions[0]!).rule).toBe('yes');
+  });
+
   it('should return no solutions when no rule matches', () => {
     const solutions = expectSolutions(
-      performQuery(fixtureSystem, {
-        ...query('label', [ref('unknown')]),
-        literals: { unknown: 'unknown' },
-      }),
+      performQuery(
+        fixtureSystem,
+        query('label', [ref('unknown')], [], { literals: { unknown: 'unknown' } }),
+      ),
     );
 
     expect(solutions).toEqual([]);
@@ -162,12 +172,8 @@ describe('performQuery fatal errors', () => {
   it('should report an unbound query reference as a fatal error string', () => {
     const result = performQuery(fixtureSystem, query('value', [ref('missing')]));
 
-    expect(typeof result).toBe('string');
-    if (typeof result !== 'string') {
-      throw new TypeError('Expected a fatal error string.');
-    }
-    expect(result).toContain('(UnboundIdentifierError)');
-    expect(result).toContain("Unbound identifier 'missing'");
-    expect(result).toContain('not a bound variable or literal');
+    expect(result).toFailWithFatalError('(UnboundIdentifierError)');
+    expect(result).toFailWithFatalError("Unbound identifier 'missing'");
+    expect(result).toFailWithFatalError('not a bound variable or literal');
   });
 });

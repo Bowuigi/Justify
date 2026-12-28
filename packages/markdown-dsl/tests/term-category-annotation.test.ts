@@ -1,5 +1,4 @@
 import type { System, Term } from '@justify/core';
-import { validateSystem } from '@justify/validator';
 import { describe, expect, it } from 'vitest';
 
 import { extract } from './helpers.ts';
@@ -47,17 +46,13 @@ function evalSample(includeLambda: boolean, rule: string): string {
 function primNeqTerm(system: System): Term {
   const premise = system.relations.eval?.rules[0]?.premises[0];
   const term = premise?.args[1];
-  if (term === undefined) {
-    throw new Error('Expected a prim_neq premise argument');
-  }
+  expect.assert(term !== undefined, 'Expected a prim_neq premise argument');
   return term;
 }
 
 function patternFrom(system: System): string {
   const pattern = system.relations.eval?.rules[0]?.patterns.e_1;
-  if (pattern?.is !== 'con') {
-    throw new Error('Expected a constructor pattern');
-  }
+  expect.assert(pattern?.is === 'con', 'Expected a constructor pattern');
   return pattern.from;
 }
 
@@ -81,7 +76,7 @@ describe('runPipeline prim_neq syntax category annotations', () => {
         { is: 'ref', to: 'e' },
       ],
     });
-    expect(validateSystem(extracted, '<test>')).toEqual([]);
+    expect(extracted).toBeAValidSystem();
   });
 
   it('should emit <unknown> for an unannotated prim_neq constructor', () => {
@@ -103,9 +98,10 @@ describe('runPipeline prim_neq syntax category annotations', () => {
         { is: 'ref', to: 'e' },
       ],
     });
-    expect(validateSystem(extracted, '<test>').map(diagnostic => diagnostic.code)).toEqual(
-      expect.arrayContaining(['VI-I', 'ODS-S']),
-    );
+    expect(extracted).toBeASystemReturningValidationErrors([
+      { code: 'VI-I' },
+      { code: 'ODS-S' },
+    ]);
   });
 });
 
@@ -120,10 +116,10 @@ describe('runPipeline conclusion syntax category annotations', () => {
 
     expect(diagnostics).toEqual([]);
     expect(patternFrom(extracted)).toBe('type');
-    expect(validateSystem(extracted, '<test>')).toEqual([]);
+    expect(extracted).toBeAValidSystem();
   });
 
-  it('should preserve an undefined category annotation outside prim_neq', () => {
+  it('should preserve an undefined category annotation outside prim_neq and fail validation', () => {
     const markdown = evalSample(
       false,
       '? x, t, e_2\n------------------- [Test] test\neval (missing/arrow x t) e_2',
@@ -133,5 +129,6 @@ describe('runPipeline conclusion syntax category annotations', () => {
 
     expect(diagnostics).toEqual([]);
     expect(patternFrom(extracted)).toBe('missing');
+    expect(extracted).toBeASystemReturningValidationErrors({ code: 'ODS-S' });
   });
 });

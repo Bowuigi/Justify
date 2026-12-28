@@ -1,5 +1,4 @@
 import type { Term } from '@justify/core';
-import { validateSystem } from '@justify/validator';
 import { describe, expect, it } from 'vitest';
 
 import { extract } from './helpers.ts';
@@ -59,9 +58,7 @@ value e
 function tagArgument(system: ReturnType<typeof extract>['extracted']): Term {
   const premise = system.relations.value?.rules[0]?.premises[0];
   const term = premise?.args[0];
-  if (term === undefined) {
-    throw new Error('Expected a prim_not_con tag argument');
-  }
+  expect.assert(term !== undefined, 'Expected a prim_not_con tag argument');
   return term;
 }
 
@@ -78,7 +75,7 @@ describe('runPipeline prim_not_con tag annotations', () => {
       tag: 'true',
       args: [],
     });
-    expect(validateSystem(extracted, '<test>')).toEqual([]);
+    expect(extracted).toBeAValidSystem();
   });
 
   it('should emit <unknown> for an unannotated tag', () => {
@@ -93,8 +90,9 @@ describe('runPipeline prim_not_con tag annotations', () => {
       tag: 'true',
       args: [],
     });
-    expect(validateSystem(extracted, '<test>').map(diagnostic => diagnostic.code)).toEqual(
-      expect.arrayContaining(['VI-I', 'ODS-S']),
-    );
+    expect(extracted).toBeASystemReturningValidationErrors([
+      { code: 'VI-I' },
+      { code: 'ODS-S' },
+    ]);
   });
 });

@@ -53,33 +53,62 @@ describe('valid-identifiers valid formats', () => {
   );
 });
 
+function withSuccArgOverride(
+  override: Partial<System['syntax'][string]['grammar'][number]['arguments'][number]>,
+): System {
+  const base = makeValueSystem();
+  const baseValue = base.syntax.value!;
+  const succGrammar = baseValue.grammar[1]!;
+  return {
+    ...base,
+    syntax: {
+      value: {
+        ...baseValue,
+        grammar: [
+          baseValue.grammar[0]!,
+          { ...succGrammar, arguments: [{ ...succGrammar.arguments[0]!, ...override }] },
+        ],
+      },
+    },
+  };
+}
+
 describe('valid-identifiers syntax definitions', () => {
   it.prop([invalidIdArb])(
     'should report VI-I for invalid syntax category, constructor, and grammar argument ids',
     badId => {
-      const badCat = makeValueSystem();
-      badCat.syntax[badId] = badCat.syntax.value!;
-      delete badCat.syntax.value;
-      const badCon = makeValueSystem();
-      badCon.syntax.value!.grammar[0]!.id = badId;
-      const badFrom = makeValueSystem();
-      badFrom.syntax.value!.grammar[1]!.arguments[0]!.from = badId;
-      const badArg = makeValueSystem();
-      badArg.syntax.value!.grammar[1]!.arguments[0]!.id = badId;
+      const base = makeValueSystem();
+      const baseValue = base.syntax.value!;
+      const badCat: System = { ...base, syntax: { [badId]: baseValue } };
+      const badCon: System = {
+        ...base,
+        syntax: {
+          value: {
+            ...baseValue,
+            grammar: [{ ...baseValue.grammar[0]!, id: badId }, baseValue.grammar[1]!],
+          },
+        },
+      };
+      const badFrom = withSuccArgOverride({ from: badId });
+      const badArg = withSuccArgOverride({ id: badId });
       const argPath = ['system', 'syntax', 'value', 'grammar', 'succ', 'arguments'];
 
-      expect(badCat).toBeASystemReturningValidationErrors(
-        invalidIdDiagnostic(badId, ['system', 'syntax', badId]),
-      );
-      expect(badCon).toBeASystemReturningValidationErrors(
-        invalidIdDiagnostic(badId, ['system', 'syntax', 'value', 'grammar', badId]),
-      );
-      expect(badFrom).toBeASystemReturningValidationErrors(
-        invalidIdDiagnostic(badId, [...argPath, 'pred']),
-      );
-      expect(badArg).toBeASystemReturningValidationErrors(
-        invalidIdDiagnostic(badId, [...argPath, badId]),
-      );
+      expect
+        .soft(badCat)
+        .toBeASystemReturningValidationErrors(
+          invalidIdDiagnostic(badId, ['system', 'syntax', badId]),
+        );
+      expect
+        .soft(badCon)
+        .toBeASystemReturningValidationErrors(
+          invalidIdDiagnostic(badId, ['system', 'syntax', 'value', 'grammar', badId]),
+        );
+      expect
+        .soft(badFrom)
+        .toBeASystemReturningValidationErrors(invalidIdDiagnostic(badId, [...argPath, 'pred']));
+      expect
+        .soft(badArg)
+        .toBeASystemReturningValidationErrors(invalidIdDiagnostic(badId, [...argPath, badId]));
     },
   );
 });

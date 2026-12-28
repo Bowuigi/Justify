@@ -91,4 +91,18 @@ describe('displayIterable invariants', () => {
       expect(fromSet).toEqual(fromArray);
     },
   );
+
+  it.prop([fc.string(), fc.string(), fc.array(fc.string())])(
+    'should produce identical output for a single-pass generator and an array',
+    (singular, plural, items) => {
+      function* generate(): Generator<string> {
+        yield* items;
+      }
+
+      const fromArray = displayIterable(singular, plural, items);
+      const fromGenerator = displayIterable(singular, plural, generate());
+
+      expect(fromGenerator).toEqual(fromArray);
+    },
+  );
 });

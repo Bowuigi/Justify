@@ -46,9 +46,12 @@ describe('getPrimitiveRelation', () => {
     });
   });
 
-  it.each(['equal', 'toString'])('should return undefined for %s', id => {
-    expect(getPrimitiveRelation(id)).toBeUndefined();
-  });
+  it.each(['equal', 'toString', 'constructor', '__proto__', 'hasOwnProperty'])(
+    'should return undefined for %s',
+    id => {
+      expect(getPrimitiveRelation(id)).toBeUndefined();
+    },
+  );
 
   it.prop([fc.string().filter(id => !builtInSet.has(id))])(
     'should return undefined for any non-built-in identifier',
@@ -62,6 +65,13 @@ describe('isPrimitiveTagArgument', () => {
   it('should treat index 0 of prim_not_con as a tag argument', () => {
     expect(isPrimitiveTagArgument('prim_not_con', 0)).toBe(true);
   });
+
+  it.each([Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, 0.5, -0.5])(
+    'should return false for non-integer index %s on prim_not_con',
+    index => {
+      expect(isPrimitiveTagArgument('prim_not_con', index)).toBe(false);
+    },
+  );
 
   it.prop([fc.integer()])('should treat only index 0 as a tag argument for prim_not_con', index => {
     expect(isPrimitiveTagArgument('prim_not_con', index)).toBe(index === 0);

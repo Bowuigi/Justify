@@ -16,6 +16,40 @@ import {
   systemWithInvalidFixity,
 } from './helpers.ts';
 
+const validSystemArb = fc.record({
+  description: fc.string(),
+  syntax: fc.constant({}),
+  relations: fc.constant({}),
+});
+
+const validQueryArb = fc.record({
+  relation: fc.string(),
+  max_results: fc.integer({ min: 0, max: 65_535 }),
+  variables: fc.dictionary(fc.string(), fc.string()),
+  literals: fc.dictionary(fc.string(), fc.string()),
+  args: fc.constant([]),
+});
+
+const validQueryResultArb = fc.record({
+  count: fc.integer({ min: 0, max: 65_535 }),
+  solutions: fc.constant([]),
+});
+
+const nearValidQueryArb = validQueryArb.chain(query =>
+  fc.oneof(
+    fc.constant({ ...query, relation: 123 }),
+    fc.constant({ ...query, max_results: 'one' }),
+    fc.constant({ ...query, args: 'bad' }),
+    fc.constant({ ...query, extra_field: true }),
+    fc.constant(
+      (() => {
+        const { relation: _dropped, ...rest } = query;
+        return rest;
+      })(),
+    ),
+  ),
+);
+
 const loaders = [
   {
     name: 'systemFromJSONString',
@@ -72,6 +106,77 @@ describe.each(loaders)('$name', ({ load, valid, invalidSyntax, expectedSyntaxErr
       expectWellFormedLoadResult(result, filename);
     },
   );
+});
+
+describe('round-trip and near-valid schema properties', () => {
+  it.prop([fc.string(), validSystemArb])(
+    'should round-trip any valid minimal system shape',
+    (filename, system) => {
+      const result = systemFromJSONString(filename, JSON.stringify(system));
+
+      expect(result).toEqual({ success: true, value: system });
+    },
+  );
+
+  it.prop([fc.string(), validQueryArb])(
+    'should round-trip any valid query with variable and literal maps',
+    (filename, query) => {
+      const result = queryFromJSONString(filename, JSON.stringify(query));
+
+      expect(result).toEqual({ success: true, value: query });
+    },
+  );
+
+  it.prop([fc.string(), validQueryResultArb])(
+    'should round-trip any valid empty query result shape',
+    (filename, queryResult) => {
+      const result = queryResultFromJSONString(filename, JSON.stringify(queryResult));
+
+      expect(result).toEqual({ success: true, value: queryResult });
+    },
+  );
+
+  it.prop([fc.string(), nearValidQueryArb])(
+    'should reject near-valid queries with well-formed diagnostics',
+    (filename, nearValid) => {
+      const result = queryFromJSONString(filename, JSON.stringify(nearValid));
+
+      expect(result.success).toBe(false);
+      expectWellFormedLoadResult(result, filename);
+    },
+  );
+
+  it.prop([fc.string(), fc.string(), nearValidQueryArb])(
+    'should produce identical diagnostics except source for different filenames',
+    (filenameA, filenameB, nearValid) => {
+      const input = JSON.stringify(nearValid);
+
+      const resultA = queryFromJSONString(filenameA, input);
+      const resultB = queryFromJSONString(filenameB, input);
+
+      expect.assert(!resultA.success && !resultB.success);
+      expect(resultA.diagnostics.map(({ source: _source, ...rest }) => rest)).toEqual(
+        resultB.diagnostics.map(({ source: _source, ...rest }) => rest),
+      );
+    },
+  );
+});
+
+describe('multi-error schema validation', () => {
+  it('should report multiple diagnostics when a document violates multiple schema constraints', () => {
+    const broken = {
+      ...minimalQuery(),
+      relation: 42,
+      max_results: 'bad',
+      args: [{ is: 'bogus' }],
+    };
+
+    const result = queryFromJSONString('multi.json', JSON.stringify(broken));
+
+    expect.assert(!result.success);
+    expect(result.diagnostics.length).toBeGreaterThanOrEqual(2);
+    expectWellFormedLoadResult(result, 'multi.json');
+  });
 });
 
 describe('systemFromJSONString', () => {

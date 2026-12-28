@@ -1,5 +1,5 @@
 import { fc, it } from '@fast-check/vitest';
-import type { DerivationTerm } from '@justify/core';
+import type { DerivationTerm, QueryResult } from '@justify/core';
 import { describe, expect } from 'vitest';
 
 import {
@@ -79,26 +79,55 @@ describe('query-result variable paths', () => {
     (badId, depth) => {
       const varPath = ['query-result', 0, 'variables', 'item'];
 
-      expect(system).toBeAQueryResultReturningValidationErrors(
-        makeQueryResult({ variables: { [badId]: drvZero } }),
-        invalidIdDiagnostic(badId, ['query-result', 0, 'variables']),
-      );
-      expect(system).toBeAQueryResultReturningValidationErrors(
-        makeQueryResult({ variables: { item: drvVar(badId) } }),
-        invalidIdDiagnostic(badId, varPath),
-      );
-      expect(system).toBeAQueryResultReturningValidationErrors(
-        makeQueryResult({ variables: { item: drvCon(badId, 'zero') } }),
-        invalidIdDiagnostic(badId, varPath),
-      );
-      expect(system).toBeAQueryResultReturningValidationErrors(
-        makeQueryResult({ variables: { item: drvCon('value', badId) } }),
-        invalidIdDiagnostic(badId, varPath),
-      );
-      expect(system).toBeAQueryResultReturningValidationErrors(
-        makeQueryResult({ variables: { item: nestDrvSucc(depth, drvLit(badId)) } }),
-        invalidIdDiagnostic(badId, varPath),
-      );
+      expect
+        .soft(system)
+        .toBeAQueryResultReturningValidationErrors(
+          makeQueryResult({ variables: { [badId]: drvZero } }),
+          invalidIdDiagnostic(badId, ['query-result', 0, 'variables']),
+        );
+      expect
+        .soft(system)
+        .toBeAQueryResultReturningValidationErrors(
+          makeQueryResult({ variables: { item: drvVar(badId) } }),
+          invalidIdDiagnostic(badId, varPath),
+        );
+      expect
+        .soft(system)
+        .toBeAQueryResultReturningValidationErrors(
+          makeQueryResult({ variables: { item: drvCon(badId, 'zero') } }),
+          invalidIdDiagnostic(badId, varPath),
+        );
+      expect
+        .soft(system)
+        .toBeAQueryResultReturningValidationErrors(
+          makeQueryResult({ variables: { item: drvCon('value', badId) } }),
+          invalidIdDiagnostic(badId, varPath),
+        );
+      expect
+        .soft(system)
+        .toBeAQueryResultReturningValidationErrors(
+          makeQueryResult({ variables: { item: nestDrvSucc(depth, drvLit(badId)) } }),
+          invalidIdDiagnostic(badId, varPath),
+        );
+    },
+  );
+});
+
+describe('query-result second solution variable paths', () => {
+  it.prop([invalidIdArb])(
+    'should report VI-I with the second solution index for invalid variables in solution 1',
+    badId => {
+      const result: QueryResult = {
+        count: 2,
+        solutions: [
+          { variables: {}, constraints: emptyConstraints() },
+          { variables: { item: drvLit(badId) }, constraints: emptyConstraints() },
+        ],
+      };
+
+      expect(system).toBeAQueryResultReturningValidationErrors(result, [
+        invalidIdDiagnostic(badId, ['query-result', 1, 'variables', 'item']),
+      ]);
     },
   );
 });
@@ -145,26 +174,56 @@ describe('query-result derivation paths', () => {
         }),
       });
 
-      expect(system).toBeAQueryResultReturningValidationErrors(
-        result,
-        invalidIdDiagnostic(badRel!, base),
-      );
-      expect(system).toBeAQueryResultReturningValidationErrors(
-        result,
-        invalidIdDiagnostic(badRule!, base),
-      );
-      expect(system).toBeAQueryResultReturningValidationErrors(
-        result,
-        invalidIdDiagnostic(badArg!, [...base, 'arguments', 0]),
-      );
-      expect(system).toBeAQueryResultReturningValidationErrors(
-        result,
-        invalidIdDiagnostic(badPremRel!, [...base, 'premises', 0]),
-      );
-      expect(system).toBeAQueryResultReturningValidationErrors(
-        result,
-        invalidIdDiagnostic(badPremArg!, [...base, 'premises', 0, 'arguments', 0]),
-      );
+      expect
+        .soft(system)
+        .toBeAQueryResultReturningValidationErrors(result, invalidIdDiagnostic(badRel!, base));
+      expect
+        .soft(system)
+        .toBeAQueryResultReturningValidationErrors(result, invalidIdDiagnostic(badRule!, base));
+      expect
+        .soft(system)
+        .toBeAQueryResultReturningValidationErrors(
+          result,
+          invalidIdDiagnostic(badArg!, [...base, 'arguments', 0]),
+        );
+      expect
+        .soft(system)
+        .toBeAQueryResultReturningValidationErrors(
+          result,
+          invalidIdDiagnostic(badPremRel!, [...base, 'premises', 0]),
+        );
+      expect
+        .soft(system)
+        .toBeAQueryResultReturningValidationErrors(
+          result,
+          invalidIdDiagnostic(badPremArg!, [...base, 'premises', 0, 'arguments', 0]),
+        );
+    },
+  );
+});
+
+describe('query-result deeply nested derivation paths', () => {
+  it.prop([invalidIdArb])(
+    'should report VI-I at a deeply nested derivation premise path',
+    badId => {
+      const badLeaf = drvCon('value', 'succ', [drvLit(badId)]);
+      const inner = makeDerivation({ args: [badLeaf] });
+      const middle = makeDerivation({ premises: [inner] });
+      const result = makeQueryResult({ derivation: makeDerivation({ premises: [middle] }) });
+
+      expect(system).toBeAQueryResultReturningValidationErrors(result, [
+        invalidIdDiagnostic(badId, [
+          'query-result',
+          0,
+          'derivation',
+          'premises',
+          0,
+          'premises',
+          0,
+          'arguments',
+          0,
+        ]),
+      ]);
     },
   );
 });

@@ -29,12 +29,16 @@ function makePatternSystem(argIds: Array<string>, patternIds: Array<string>): Sy
 }
 
 describe('pattern-match-arguments matching and misspelled', () => {
-  it.prop([fc.uniqueArray(validIdArb, { minLength: 0, maxLength: 5 })])(
+  it.prop([fc.uniqueArray(validIdArb, { size: '-1' })])(
     'should accept rules whose patterns exactly match the relation arguments',
     argIds => {
       expect(makePatternSystem(argIds, argIds)).toBeAValidSystem();
     },
   );
+
+  it('should accept empty arguments with empty patterns', () => {
+    expect(makePatternSystem([], [])).toBeAValidSystem();
+  });
 
   it.prop([fc.uniqueArray(validIdArb, { minLength: 2, maxLength: 2 })])(
     'should report both PMA-M and PMA-E when a pattern name is misspelled',
@@ -134,6 +138,49 @@ describe('pattern-match-arguments extra patterns', () => {
     },
   );
 
+  it.prop([fc.uniqueArray(validIdArb, { minLength: 3, maxLength: 3 })])(
+    'should report PMA-M with comma-separated message when three patterns are missing',
+    ([a, b, c]) => {
+      const system = makePatternSystem([a!, b!, c!], []);
+      const list = [
+        { style: 'correct' as const, text: a! },
+        ', ',
+        { style: 'correct' as const, text: b! },
+        ' or ',
+        { style: 'correct' as const, text: c! },
+      ];
+
+      expect(system).toBeASystemReturningValidationErrors([
+        expectedDiagnostic(
+          'PMA-M',
+          ['Missing ', 'patterns: ', ...list],
+          [['Expected ', 'patterns: ', ...list]],
+          PAT_PATH,
+          ARGS_PATH,
+        ),
+      ]);
+    },
+  );
+
+  it.prop([fc.uniqueArray(validIdArb, { minLength: 1, maxLength: 1 })])(
+    'should report PMA-E with empty hint when no arguments are declared',
+    ([extra]) => {
+      const system = makePatternSystem([], [extra!]);
+
+      expect(system).toBeASystemReturningValidationErrors([
+        expectedDiagnostic(
+          'PMA-E',
+          ['Extra ', 'pattern: ', { style: 'correct', text: extra! }],
+          [['Expected ', 'patterns: <empty>']],
+          PAT_PATH,
+          ARGS_PATH,
+        ),
+      ]);
+    },
+  );
+});
+
+describe('pattern-match-arguments multiple extra patterns', () => {
   it.prop([fc.uniqueArray(validIdArb, { minLength: 4, maxLength: 4 })])(
     'should report PMA-E with plural message and hint when multiple extra patterns are given',
     ([a, b, c, d]) => {

@@ -4,7 +4,9 @@ import { describe, expect } from 'vitest';
 
 import {
   con,
+  conflictsLoc,
   expectedDiagnostic,
+  inLoc,
   makePairRelation,
   makeQuery,
   makeRelation,
@@ -36,6 +38,38 @@ function makeAritySystem(expectedCount: number, actualCount: number): System {
   });
 }
 
+function makeConstructorAritySystem(expectedCount: number, actualCount: number): System {
+  const expectedArgs = Array.from({ length: expectedCount }, (_, idx) => ({
+    from: 'value',
+    id: `arg${idx}`,
+    tex: `a_${idx}`,
+  }));
+  const actualArgs: Array<Term> = Array.from({ length: actualCount }, () => zeroTerm);
+  const base = makeValueSystem({
+    check: makeRelation({
+      rules: [makeRule({ patterns: { item: con('value', 'custom', actualArgs) } })],
+    }),
+  });
+  return {
+    ...base,
+    syntax: {
+      value: {
+        ...base.syntax.value!,
+        grammar: [
+          ...base.syntax.value!.grammar,
+          {
+            id: 'custom',
+            description: 'Custom',
+            tex_parts: [],
+            fixity: 'none',
+            arguments: expectedArgs,
+          },
+        ],
+      },
+    },
+  };
+}
+
 describe('correct-argument-count valid inputs', () => {
   it('should accept constructors, premises, and queries with matching arity', () => {
     const system = makeValueSystem({
@@ -64,6 +98,7 @@ describe('correct-argument-count constructor errors', () => {
     const system = makeValueSystem({
       check: makeRelation({ rules: [makeRule({ patterns: { item: con('value', 'succ') } })] }),
     });
+    // Suspected bug: CAC-M always says "Missing arguments in relation call", even for constructors.
     const diag = expectedDiagnostic(
       'CAC-M',
       ['Missing arguments in relation call'],
@@ -72,7 +107,7 @@ describe('correct-argument-count constructor errors', () => {
       ['system', 'syntax', 'value', 'succ', 'arguments'],
     );
 
-    expect(system).toBeASystemReturningValidationErrors(diag);
+    expect(system).toBeASystemReturningValidationErrors([diag]);
   });
 
   it('should report CAC-E for a nullary constructor with extra arguments', () => {
@@ -81,6 +116,7 @@ describe('correct-argument-count constructor errors', () => {
         rules: [makeRule({ patterns: { item: con('value', 'zero', [zeroTerm]) } })],
       }),
     });
+    // Suspected bug: CAC-E prints err.expectedArgumentIds after "Extra " instead of the extra arguments.
     const diag = expectedDiagnostic(
       'CAC-E',
       ['Extra ', 'arguments: <empty>'],
@@ -89,7 +125,7 @@ describe('correct-argument-count constructor errors', () => {
       ['system', 'syntax', 'value', 'zero', 'arguments'],
     );
 
-    expect(system).toBeASystemReturningValidationErrors(diag);
+    expect(system).toBeASystemReturningValidationErrors([diag]);
   });
 });
 
@@ -100,6 +136,7 @@ describe('correct-argument-count unary constructor extra args', () => {
         rules: [makeRule({ patterns: { item: con('value', 'succ', [zeroTerm, zeroTerm]) } })],
       }),
     });
+    // Suspected bug: CAC-E prints err.expectedArgumentIds after "Extra " instead of the extra arguments.
     const diag = expectedDiagnostic(
       'CAC-E',
       ['Extra ', 'argument: ', { style: 'correct', text: 'pred' }],
@@ -108,7 +145,7 @@ describe('correct-argument-count unary constructor extra args', () => {
       ['system', 'syntax', 'value', 'succ', 'arguments'],
     );
 
-    expect(system).toBeASystemReturningValidationErrors(diag);
+    expect(system).toBeASystemReturningValidationErrors([diag]);
   });
 });
 
@@ -194,31 +231,83 @@ describe('correct-argument-count primitive tag and skips', () => {
   });
 });
 
-describe('correct-argument-count properties', () => {
+describe('correct-argument-count premise properties', () => {
+  const premiseLocs = [
+    inLoc(['system', 'relations', 'arity', 'rules', 'base', 'premises', 0]),
+    conflictsLoc(['system', 'relations', 'arity', 'arguments']),
+  ];
+
   it.prop([fc.integer({ min: 0, max: 5 }), fc.integer({ min: 1, max: 5 })])(
-    'should flag CAC-M when actual arguments are fewer than expected',
+    'should flag CAC-M when actual premise arguments are fewer than expected',
     (actualCount, delta) => {
       const system = makeAritySystem(actualCount + delta, actualCount);
 
-      expect(system).toBeASystemReturningValidationErrors({ code: 'CAC-M' });
+      expect(system).toBeASystemReturningValidationErrors([
+        {
+          code: 'CAC-M',
+          message: ['Missing arguments in relation call'],
+          relatedLocations: premiseLocs,
+        },
+      ]);
     },
   );
 
   it.prop([fc.integer({ min: 0, max: 5 }), fc.integer({ min: 1, max: 5 })])(
-    'should flag CAC-E when actual arguments exceed expected',
+    'should flag CAC-E when actual premise arguments exceed expected',
     (expectedCount, delta) => {
       const system = makeAritySystem(expectedCount, expectedCount + delta);
 
-      expect(system).toBeASystemReturningValidationErrors({ code: 'CAC-E' });
+      expect(system).toBeASystemReturningValidationErrors([
+        { code: 'CAC-E', relatedLocations: premiseLocs },
+      ]);
     },
   );
 
   it.prop([fc.integer({ min: 0, max: 5 })])(
     'should accept any premise whose argument count matches the relation arity',
     count => {
-      const system = makeAritySystem(count, count);
+      expect(makeAritySystem(count, count)).toBeAValidSystem();
+    },
+  );
+});
 
-      expect(system).toBeAValidSystem();
+describe('correct-argument-count constructor properties', () => {
+  const conLocs = [
+    inLoc(['system', 'relations', 'check', 'rules', 'base', 'patterns', 'item']),
+    conflictsLoc(['system', 'syntax', 'value', 'custom', 'arguments']),
+  ];
+
+  it.prop([fc.integer({ min: 0, max: 5 }), fc.integer({ min: 1, max: 5 })])(
+    'should flag CAC-M when actual constructor arguments are fewer than expected',
+    (actualCount, delta) => {
+      const system = makeConstructorAritySystem(actualCount + delta, actualCount);
+
+      expect(system).toBeASystemReturningValidationErrors([
+        {
+          code: 'CAC-M',
+          // Suspected bug: CAC-M says "relation call" for constructors too.
+          message: ['Missing arguments in relation call'],
+          relatedLocations: conLocs,
+        },
+      ]);
+    },
+  );
+
+  it.prop([fc.integer({ min: 0, max: 5 }), fc.integer({ min: 1, max: 5 })])(
+    'should flag CAC-E when actual constructor arguments exceed expected',
+    (expectedCount, delta) => {
+      const system = makeConstructorAritySystem(expectedCount, expectedCount + delta);
+
+      expect(system).toBeASystemReturningValidationErrors([
+        { code: 'CAC-E', relatedLocations: conLocs },
+      ]);
+    },
+  );
+
+  it.prop([fc.integer({ min: 0, max: 5 })])(
+    'should accept any constructor whose argument count matches its grammar arity',
+    count => {
+      expect(makeConstructorAritySystem(count, count)).toBeAValidSystem();
     },
   );
 });

@@ -1,6 +1,8 @@
 import type { Diagnostic, LoadResult } from '@justify/core';
 import { expect } from 'vitest';
 
+export const TEST_SOURCE = '<test>';
+
 export function minimalSystem(): Record<string, unknown> {
   return {
     description: 'Minimal system',
@@ -93,15 +95,16 @@ function expectDiagnosticMetadata(diagnostic: Diagnostic, filename: string): voi
   }
   for (const related of diagnostic.relatedLocations) {
     expect(related.label).toBe('In');
-    expect(related.location.is).toBe('path');
-    if (related.location.is === 'path') {
-      expect(related.location.path.length).toBeGreaterThan(0);
-    }
+    expect.assert(related.location.is === 'path');
+    expect(related.location.path.length).toBeGreaterThan(0);
   }
 }
 
 export function expectWellFormedLoadResult(result: LoadResult<unknown>, filename: string): void {
   if (result.success) {
+    expect(result.value).toBeTypeOf('object');
+    expect(result.value).not.toBeNull();
+    expect(Array.isArray(result.value)).toBe(false);
     return;
   }
 

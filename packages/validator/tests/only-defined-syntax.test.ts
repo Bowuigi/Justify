@@ -5,7 +5,7 @@ import { describe, expect } from 'vitest';
 import {
   con,
   expectedDiagnostic,
-  flagSyntax,
+  makeFlagSyntax,
   makeRelation,
   makeRule,
   makeSystemWithPremises,
@@ -49,6 +49,28 @@ describe('only-defined-syntax categories', () => {
   });
 
   it.prop([missingCatArb])(
+    'should report ODS-S with empty hint when no syntax categories are defined',
+    missing => {
+      const system = {
+        ...makeValueSystem({
+          check: makeRelation({ arguments: [{ from: missing, id: 'item', tex: 'v' }] }),
+        }),
+        syntax: {},
+      };
+
+      expect(system).toBeASystemReturningValidationErrors(
+        expectedDiagnostic(
+          'ODS-S',
+          ['Undefined syntax category ', { style: 'error', text: missing }],
+          [['Expected ', 'any of the following: <empty>']],
+          ['system', 'relations', 'check', 'arguments', 'item'],
+          ['system', 'syntax'],
+        ),
+      );
+    },
+  );
+
+  it.prop([missingCatArb])(
     'should report ODS-S with singular hint for an undefined argument category',
     missing => {
       const system = makeValueSystem({
@@ -72,10 +94,10 @@ describe('only-defined-syntax pattern categories', () => {
   it.prop([missingCatArb])(
     'should report ODS-S with plural hint for an undefined constructor pattern category',
     missing => {
-      const system = makeValueSystem({
+      const base = makeValueSystem({
         check: makeRelation({ rules: [makeRule({ patterns: { item: con(missing, 'zero') } })] }),
       });
-      system.syntax.flag = flagSyntax;
+      const system = { ...base, syntax: { ...base.syntax, flag: makeFlagSyntax() } };
       const hint: RichText = [
         'Expected ',
         'any of the following: ',
@@ -95,19 +117,51 @@ describe('only-defined-syntax pattern categories', () => {
       );
     },
   );
+
+  it.prop([missingCatArb])(
+    'should report ODS-S with comma-separated hint when three syntax categories are defined',
+    missing => {
+      const base = makeValueSystem({
+        check: makeRelation({ rules: [makeRule({ patterns: { item: con(missing, 'zero') } })] }),
+      });
+      const system = {
+        ...base,
+        syntax: { ...base.syntax, flag: makeFlagSyntax(), extra: makeFlagSyntax() },
+      };
+      const hint: RichText = [
+        'Expected ',
+        'any of the following: ',
+        { style: 'correct', text: 'value' },
+        ', ',
+        { style: 'correct', text: 'flag' },
+        ' or ',
+        { style: 'correct', text: 'extra' },
+      ];
+
+      expect(system).toBeASystemReturningValidationErrors(
+        expectedDiagnostic(
+          'ODS-S',
+          ['Undefined syntax category ', { style: 'error', text: missing }],
+          [hint],
+          ['system', 'relations', 'check', 'rules', 'base', 'patterns', 'item'],
+          ['system', 'syntax'],
+        ),
+      );
+    },
+  );
 });
 
 describe('only-defined-syntax constructors', () => {
   it.prop([missingConArb, fc.constantFrom(...conCases)])(
     'should report ODS-C with singular or plural hint for an undefined constructor',
     (missing, conCase) => {
-      const system = makeValueSystem({
+      const base = makeValueSystem({
         check: makeRelation({
           arguments: [{ from: conCase.cat, id: 'item', tex: 'v' }],
           rules: [makeRule({ patterns: { item: con(conCase.cat, missing) } })],
         }),
       });
-      system.syntax.flag = flagSyntax;
+      const system = { ...base, syntax: { ...base.syntax, flag: makeFlagSyntax() } };
       const message: RichText = [
         'Undefined constructor ',
         { style: 'error', text: missing },

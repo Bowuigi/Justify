@@ -6,7 +6,6 @@ import type {
   DiagnosticRelatedLocation,
   Query,
   QueryResult,
-  QueryResultSolutionConstraints,
   RichText,
   System,
   SystemRelation,
@@ -14,25 +13,20 @@ import type {
   SystemRelationRulePremise,
   Term,
   TermCon,
-  TermRef,
 } from '@justify/core';
+import {
+  con as baseCon,
+  drvCon as baseDrvCon,
+  emptyConstraints,
+  ref,
+} from '@justify/test-utils/builders.ts';
 
-export const TEST_SOURCE = '<test>';
-
-export function ref(to: string): TermRef {
-  return { is: 'ref', to };
-}
+export { drvLit, drvVar, emptyConstraints, ref } from '@justify/test-utils/builders.ts';
+export { TEST_SOURCE } from '../test-setup.ts';
+import { TEST_SOURCE } from '../test-setup.ts';
 
 export function con(from: string, tag: string, args: Array<Term> = []): TermCon {
-  return { is: 'con', from, tag, args };
-}
-
-export function drvLit(id: string): DerivationTerm {
-  return { is: 'lit', id };
-}
-
-export function drvVar(id: string, counter = 0): DerivationTerm {
-  return { is: 'var', id, counter };
+  return baseCon(tag, args, from);
 }
 
 export function drvCon(
@@ -40,15 +34,11 @@ export function drvCon(
   tag: string,
   args: Array<DerivationTerm> = [],
 ): DerivationTerm {
-  return { is: 'con', from, tag, args };
+  return baseDrvCon(tag, args, from);
 }
 
 export const zeroTerm: TermCon = con('value', 'zero');
 export const drvZero: DerivationTerm = drvCon('value', 'zero');
-
-export function emptyConstraints(): QueryResultSolutionConstraints {
-  return { neq: [], not_con: [] };
-}
 
 export function makeRule(overrides: Partial<SystemRelationRule> = {}): SystemRelationRule {
   return {
@@ -145,13 +135,15 @@ export function conflictsLoc(path: Array<string | number>): DiagnosticRelatedLoc
   return { label: 'Conflicts with', location: { is: 'path', path } };
 }
 
-export const flagSyntax: System['syntax'][string] = {
-  description: 'Flags',
-  suggestions: ['b'],
-  grammar: [
-    { id: 'on', description: 'On', tex_parts: [String.raw`\top`], fixity: 'none', arguments: [] },
-  ],
-};
+export function makeFlagSyntax(): System['syntax'][string] {
+  return {
+    description: 'Flags',
+    suggestions: ['b'],
+    grammar: [
+      { id: 'on', description: 'On', tex_parts: [String.raw`\top`], fixity: 'none', arguments: [] },
+    ],
+  };
+}
 
 export function makePairRelation(overrides: Partial<SystemRelation> = {}): SystemRelation {
   return makeRelation({
@@ -206,12 +198,16 @@ export function repeatZero(count: number): Array<Term> {
   return Array.from({ length: count }, () => zeroTerm);
 }
 
-export const validIdArb: fc.Arbitrary<string> = fc.stringMatching(/^[a-z][a-z0-9_]{0,12}$/);
+export const validIdArb: fc.Arbitrary<string> = fc.stringMatching(/^[a-z][a-z0-9_]*$/, {
+  size: '-1',
+});
 
 export const invalidIdArb: fc.Arbitrary<string> = fc.oneof(
   fc.constant(''),
-  fc.stringMatching(/^[A-Z][a-z0-9_]{0,6}$/),
-  fc.stringMatching(/^[0-9][a-z0-9_]{0,6}$/),
-  fc.stringMatching(/^_[a-z0-9_]{0,6}$/),
-  fc.stringMatching(/^[a-z][a-z0-9_]{0,5}[-! A-Z][a-z0-9_]{0,3}$/),
+  fc.stringMatching(/^[a-z][a-z0-9_]*\n$/, { size: '-1' }),
+  fc.constantFrom('α', 'café', 'λ', 'zero_é'),
+  fc.stringMatching(/^[A-Z][a-z0-9_]*$/, { size: '-1' }),
+  fc.stringMatching(/^[0-9][a-z0-9_]*$/, { size: '-1' }),
+  fc.stringMatching(/^_[a-z0-9_]*$/, { size: '-1' }),
+  fc.stringMatching(/^[a-z][a-z0-9_]*[-! A-Z][a-z0-9_]*$/, { size: '-1' }),
 );

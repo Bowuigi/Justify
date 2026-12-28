@@ -44,6 +44,28 @@ describe('validator system matchers', () => {
       expect(multiErrorSystem).toBeASystemReturningValidationErrors({ code: 'CAC-M' });
     }).toThrow();
   });
+
+  it('should support exact array matching so extra or duplicate errors cannot slip past', () => {
+    expect(multiErrorSystem).toBeASystemReturningValidationErrors([
+      { code: 'ODS-S' },
+      { code: 'ODR-P' },
+    ]);
+    expect(multiErrorSystem).not.toBeASystemReturningValidationErrors([{ code: 'ODR-P' }]);
+    expect(multiErrorSystem).not.toBeASystemReturningValidationErrors([
+      { code: 'ODR-P' },
+      { code: 'ODR-P' },
+    ]);
+    expect(validSystem).toBeASystemReturningValidationErrors([]);
+  });
+
+  it('should include received and expected details in failure and .not. messages', () => {
+    expect(() => {
+      expect(validSystem).not.toBeAValidSystem();
+    }).toThrow(/received none/);
+    expect(() => {
+      expect(multiErrorSystem).not.toBeASystemReturningValidationErrors({ code: 'ODR-P' });
+    }).toThrow(/ODR-P/);
+  });
 });
 
 describe('validator query and result matchers', () => {

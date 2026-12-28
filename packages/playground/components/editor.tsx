@@ -1,10 +1,10 @@
 import { effect, type Signal } from '@preact/signals';
 import { CodeJar } from 'codejar';
 import { withLineNumbers } from 'codejar-linenumbers';
+import type { JSX } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
 //// Ensure Prism and all the language definitions needed are loaded before usage
 import * as Prism from 'prismjs';
-import type { JSX, PropsWithoutRef } from 'react-dom/src/index.js';
 
 import '../lib/prism-languages.ts';
 ////
@@ -16,7 +16,7 @@ interface EditorProps {
   buffer: Signal<string>;
 }
 
-export function Editor(props: PropsWithoutRef<EditorProps>): JSX.Element {
+export function Editor(props: EditorProps): JSX.Element {
   const ref = useRef<HTMLElement>(null);
 
   useEffect(() => {

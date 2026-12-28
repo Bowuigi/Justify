@@ -1,6 +1,13 @@
 {
   "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "lib": ["dom", "dom.iterable", "esnext"],
+    "jsx": "react-jsx",
+    "jsxImportSource": "preact",
+    "types": ["node", "prismjs"]
+  },
   "include": [
+    "node_modules/vite/client.d.ts",
     "test-setup.ts",
     "scripts/**/*.ts",
     "packages/**/*.ts",
